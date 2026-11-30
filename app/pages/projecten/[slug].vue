@@ -89,7 +89,7 @@ function planning() {
         <KaartFotodossier v-else-if="weergave.tab === 'fotodossier'" key="fotodossier" @foto="nieuweFoto" />
         <KaartDetails v-else key="details" />
       </Transition>
-      <FotodossierKnop class="foto-fab" title="Foto voor het fotodossier" @gekozen="nieuweFoto">
+      <FotodossierKnop class="foto-fab" camera title="Foto voor het fotodossier" @gekozen="nieuweFoto">
         <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.6-2.5h6.8L17 7.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" /><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="1.9" /></svg>
         <span class="verborgen">Foto maken voor het fotodossier</span>
       </FotodossierKnop>

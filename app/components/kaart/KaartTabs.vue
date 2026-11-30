@@ -7,6 +7,7 @@ defineProps<{ pilTaken: { licht: Licht, tekst: string }, pilControle: string | n
 
 const NAMEN: Record<Tab, string> = { taken: 'Taken', proces: 'Proces & Planning', acties: 'Acties', controle: 'Controle', fotodossier: 'Fotodossier', details: 'Details' }
 const knoppen = ref<Partial<Record<Tab, HTMLElement>>>({})
+const rij = ref<HTMLElement>()
 const indicator = reactive({ x: 0, w: 0 })
 /** De eerste keer staat het balkje meteen goed; daarna schuift het mee. */
 const eerste = ref(true)
@@ -16,9 +17,25 @@ function meet() {
   const b = knoppen.value[tab.value]
   if (!b?.offsetWidth) return
   Object.assign(indicator, { x: b.offsetLeft, w: b.offsetWidth })
-  if (eerste.value) requestAnimationFrame(() => (eerste.value = false))
+  if (eerste.value) {
+    inBeeld(false)
+    requestAnimationFrame(() => (eerste.value = false))
+  }
 }
-watch(tab, () => nextTick(meet))
+/**
+ * Op de telefoon is de rij breder dan het scherm: het gekozen tabblad schuift naar het midden. Ook bij het openen,
+ * want de kaart opent op het laatst gebruikte tabblad of dat uit de link (#fotodossier), en dat kan buiten beeld staan.
+ */
+function inBeeld(vloeiend: boolean) {
+  const b = knoppen.value[tab.value]
+  const r = rij.value
+  if (!b?.offsetWidth || !r || r.scrollWidth <= r.clientWidth) return
+  r.scrollTo({ left: Math.max(0, b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2), behavior: vloeiend && !minderBeweging() ? 'smooth' : 'auto' })
+}
+watch(tab, () => nextTick(() => {
+  meet()
+  inBeeld(true)
+}))
 // Opnieuw meten zodra een tab echt een maat heeft of van maat verandert: na een paginawissel
 // (dan is een knop bij het opbouwen nog 0 breed), als de letter geladen is, of bij een ander label ("2 open").
 let waarnemer: ResizeObserver | undefined
@@ -41,7 +58,7 @@ function toets(e: KeyboardEvent) {
 
 <template>
   <div class="tabbalk">
-    <div class="tabrij" role="tablist" aria-label="Onderdelen van de projectkaart" @keydown="toets">
+    <div ref="rij" class="tabrij" role="tablist" aria-label="Onderdelen van de projectkaart" @keydown="toets">
       <button
         v-for="t in TABS" :id="`tab-${t}`" :key="t" :ref="el => { if (el) knoppen[t] = el as HTMLElement }"
         type="button" role="tab" :aria-selected="tab === t" :aria-controls="`paneel-${t}`" :tabindex="tab === t ? 0 : -1"

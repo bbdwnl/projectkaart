@@ -25,29 +25,47 @@ function fotoFout(pad: string) {
   haalFotos([pad])
 }
 
-// Groot bekijken, met de titel om te wijzigen. Via het id, zodat het venster meeloopt met live wijzigingen.
+// Groot bekijken: eerst de foto met de hele titel; het titelveld komt pas als je de titel wilt wijzigen (op de
+// telefoon springt het toetsenbord dan niet meteen open). Via het id, zodat het venster meeloopt met live wijzigingen.
 const grootId = ref<string | null>(null)
 const groot = computed(() => dossierfotos.value.find(f => f.id === grootId.value) ?? null)
 const titel = ref('')
+const bewerken = ref(false)
 const titelVeld = ref<HTMLInputElement>()
+const sluitKnop = ref<HTMLButtonElement>()
 const venster = ref<HTMLDialogElement>()
 /** Wat er als laatste is verstuurd: Enter, wegklikken en sluiten slaan zo samen één keer op. */
 let verstuurd: string | null | undefined
 function toonFoto(id: string) {
   grootId.value = id
-  titel.value = groot.value?.titel ?? ''
+  bewerken.value = false
   verstuurd = undefined
   nextTick(() => venster.value?.showModal())
+}
+function bewerkTitel() {
+  titel.value = groot.value?.titel ?? ''
+  bewerken.value = true
+  nextTick(() => titelVeld.value?.focus())
 }
 function bewaarTitel() {
   const f = groot.value
   const nieuw = titel.value.trim() || null
-  if (!f || nieuw === (verstuurd === undefined ? f.titel : verstuurd)) return
+  if (!f || !bewerken.value || nieuw === (verstuurd === undefined ? f.titel : verstuurd)) return
   verstuurd = nieuw
   wijzigDossiertitel(f, nieuw ?? '')
 }
-function sluit() {
+/** Enter of sluiten: opslaan en het veld weer dicht. Bij wegklikken blijft het staan, zodat de knoppen niet verspringen onder je vinger. */
+function klaarMetTitel() {
   bewaarTitel()
+  bewerken.value = false
+}
+/** Enter in het titelveld: het veld verdwijnt, dus de focus gaat naar Sluiten in plaats van uit het venster. */
+function titelKlaar() {
+  klaarMetTitel()
+  nextTick(() => sluitKnop.value?.focus())
+}
+function sluit() {
+  klaarMetTitel()
   grootId.value = null
 }
 async function weg() {
@@ -90,21 +108,27 @@ const kop = computed(() => {
           </TransitionGroup>
         </section>
       </template>
-      <div v-else class="leeg-staat">Hier komen de foto's van dit project. Begin met Foto toevoegen; op de telefoon kan dat ook met de cameraknop rechtsonder.</div>
+      <div v-else class="leeg-staat">Hier komen de foto's van dit project. Begin met Foto toevoegen; op de telefoon maak je er meteen een met de cameraknop rechtsonder.</div>
     </section>
 
-    <dialog ref="venster" class="fotovenster" @close="sluit" @click.self="venster?.close()">
+    <dialog ref="venster" class="fotovenster dossier-groot" @close="sluit" @click.self="venster?.close()">
       <figure v-if="groot">
         <img v-if="urls[groot.foto]" :src="urls[groot.foto]" :alt="groot.titel ?? 'Foto uit het fotodossier'">
-        <figcaption><small>{{ groot.aangemaakt_door ?? 'Onbekend' }} · {{ fmtMoment(groot.aangemaakt_op, nu) }}</small></figcaption>
+        <figcaption>
+          <span v-if="groot.titel && !bewerken" class="dossier-groot-titel">{{ groot.titel }}</span>
+          <small>{{ groot.aangemaakt_door ?? 'Onbekend' }} · {{ fmtMoment(groot.aangemaakt_op, nu) }}</small>
+        </figcaption>
       </figure>
-      <form v-if="groot" class="dossier-bewerk" @submit.prevent="titelVeld?.blur()">
-        <label class="dossier-titel"><span class="label">Titel (optioneel)</span>
+      <form v-if="groot" class="dossier-bewerk" @submit.prevent="titelKlaar">
+        <label v-if="bewerken" class="dossier-titel"><span class="label">Titel (optioneel)</span>
           <input ref="titelVeld" v-model="titel" class="veld" maxlength="200" enterkeyhint="done" placeholder="Zonder titel" @change="bewaarTitel">
         </label>
         <div class="knoppen">
-          <button type="button" class="knop klein" @click="venster?.close()">Sluiten</button>
-          <button type="button" class="link" @click="weg">Weghalen</button>
+          <button ref="sluitKnop" type="button" class="knop" autofocus @click="venster?.close()">Sluiten</button>
+          <span class="dossier-acties">
+            <button v-if="!bewerken" type="button" class="link" @click="bewerkTitel">{{ groot.titel ? 'Titel wijzigen' : 'Titel toevoegen' }}</button>
+            <button type="button" class="link" @click="weg">Weghalen</button>
+          </span>
         </div>
       </form>
     </dialog>

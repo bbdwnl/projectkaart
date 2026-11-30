@@ -292,8 +292,21 @@
   & .toast{border-radius:var(--radius-s);padding:8px 14px 8px 12px;font-size:13px}
   & .feedback-knop{height:32px;padding:0 12px 0 10px;font-size:13px;box-shadow:var(--zacht-hoog)}
 
+  /* fotodossier: hoekig zoals de rest; de cameraknop staat op de telefoon boven Feedback */
+  & .dossier-duim{border:var(--rand-sterk)}
+  & .dossier-onderschrift{font-size:13.5px;line-height:18px}
+  & .dossier-titeltekst{font-weight:600}
+  & .dossier-nieuw h2{font-size:17px;line-height:22px;font-weight:600;outline:none}
+  & .dossier-groot-titel{font-weight:600}
+  & .foto-fab{width:52px;height:52px;border-radius:var(--radius-l);bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px)}
+
   @media (max-width:760px){
     & .wrap{padding:0 16px}
+    & .feedback-knop{width:40px;height:40px;padding:0}
+    & .dossier-titel .veld{height:42px;font-size:16px}
+    & .dossier-nieuw .knoppen .knop{height:46px;font-size:15px}
+    & .dossier-nieuw .knoppen .link{height:42px;font-size:14px}
+    & .dossier-bewerk .knoppen .knop{height:42px;padding:0 20px;font-size:14px}
   }
 }
 

@@ -131,7 +131,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
 
     <button v-show="!markeren" ref="knop" type="button" class="feedback-knop" :aria-expanded="open" aria-controls="feedback-paneel" @click="openen">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
-      Feedback
+      <span class="feedback-woord">Feedback</span>
     </button>
   </div>
 </template>

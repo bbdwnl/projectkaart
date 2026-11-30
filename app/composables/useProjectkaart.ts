@@ -478,11 +478,14 @@ function maakKaart(slug: string) {
   async function wijzigDossiertitel(foto: Dossierfoto, titel: string) {
     const nieuw = titel.trim() || null
     if (nieuw === foto.titel) return
+    // Meteen op het scherm; bij een fout terug.
+    const zet = (f: Dossierfoto) => (dossierfotos.value = dossierfotos.value.map(x => (x.id === foto.id ? f : x)))
+    zet({ ...foto, titel: nieuw })
     try {
-      const opgeslagen = await bron.bewaarDossierfoto(foto.id, nieuw)
-      dossierfotos.value = dossierfotos.value.map(f => (f.id === foto.id ? opgeslagen : f))
+      zet(await bron.bewaarDossierfoto(foto.id, nieuw))
       toon(nieuw ? 'Titel opgeslagen' : 'Titel weggehaald')
     } catch (e) {
+      zet(foto)
       toon(foutTekst(e), 'fout')
     }
   }

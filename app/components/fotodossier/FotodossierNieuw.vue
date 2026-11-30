@@ -4,6 +4,7 @@
 const { voegDossierfotoToe } = useKaart()
 const { toon: melding } = useToast()
 const venster = ref<HTMLDialogElement>()
+const kop = ref<HTMLElement>()
 const foto = ref<Blob | null>(null)
 const voorbeeld = ref<string | null>(null)
 const titel = ref('')
@@ -20,6 +21,8 @@ async function toon(bestand: File) {
   if (!venster.value?.open) {
     titel.value = ''
     venster.value?.showModal()
+    // De focus op de kop, niet op het titelveld: anders springt op de telefoon het toetsenbord over de foto heen.
+    kop.value?.focus()
   }
   verwerken.value = true
   try {
@@ -52,7 +55,7 @@ async function bewaar() {
 <template>
   <dialog ref="venster" class="fotovenster dossier-nieuw" aria-labelledby="dossier-nieuw-kop" @close="opruimen">
     <form @submit.prevent="bewaar">
-      <h2 id="dossier-nieuw-kop">Foto voor het fotodossier</h2>
+      <h2 id="dossier-nieuw-kop" ref="kop" tabindex="-1">Foto voor het fotodossier</h2>
       <div class="dossier-voorbeeld">
         <img v-if="voorbeeld" :src="voorbeeld" alt="De nieuwe foto">
         <span v-else>Foto verwerken…</span>
@@ -61,7 +64,7 @@ async function bewaar() {
         <input v-model="titel" class="veld" maxlength="200" enterkeyhint="done" placeholder="Bijvoorbeeld: leidingwerk vloer 2e verdieping, vóór het storten">
       </label>
       <div class="knoppen">
-        <button type="submit" class="knop zwart" :disabled="bezig || verwerken || !foto" autofocus>{{ bezig ? 'Opslaan…' : 'Opslaan' }}</button>
+        <button type="submit" class="knop zwart" :disabled="bezig || verwerken || !foto">{{ bezig ? 'Opslaan…' : 'Opslaan' }}</button>
         <FotodossierKnop class="link" @gekozen="toon">Andere foto</FotodossierKnop>
         <button type="button" class="link" @click="venster?.close()">Annuleren</button>
       </div>

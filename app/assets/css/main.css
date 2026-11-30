@@ -769,38 +769,63 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .fotovenster figcaption{margin-top:10px;font-size:15px;line-height:22px}
 .fotovenster figcaption small{display:block;color:var(--stil);font-size:13px}
 
-/* fotodossier (beslissing 50): foto's per dag in een raster; op de telefoon een cameraknop rechtsonder */
-.fotodossier-knop{cursor:pointer}
+/* fotodossier (beslissing 50): foto's per dag in een raster; op de telefoon een cameraknop rechtsonder, boven Feedback */
+.fotodossier-knop{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .fotodossier-knop:focus-within{outline:3px solid var(--blauw);outline-offset:2px}
 .fotodossier .blokkop .knop{flex:none}
 .dossier-dag{margin-top:22px}
 .dossier-dag:first-of-type{margin-top:6px}
 .dossier-dag .label{margin:0 0 10px}
 .dossier-raster{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}
-.dossier-foto{display:grid;gap:8px;width:100%;padding:0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:zoom-in}
+.dossier-foto{display:grid;gap:8px;width:100%;padding:0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:zoom-in;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .dossier-duim{display:block;aspect-ratio:4/3;border:var(--rand);border-radius:var(--radius-s);background:var(--grijs);overflow:hidden}
 .dossier-duim img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .4s var(--veer)}
-.dossier-foto:hover .dossier-duim img{transform:scale(1.03)}
+@media (hover:hover){.dossier-foto:hover .dossier-duim img{transform:scale(1.03)}}
+.dossier-foto:active .dossier-duim{opacity:.85}
 .dossier-onderschrift{display:grid;gap:2px;font-size:14px;line-height:19px}
-.dossier-titeltekst{font-weight:700;overflow-wrap:anywhere}
+/* Hooguit twee regels, zodat de rijen gelijk blijven; de hele titel staat in het venster van de foto. */
+.dossier-titeltekst{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;font-weight:700;overflow-wrap:anywhere}
 .dossier-titeltekst.leeg{font-weight:400;color:var(--stil)}
 .dossier-onderschrift small{color:var(--stil);font-size:12.5px}
+/* De vensters: dvh, zodat de knoppen op de telefoon niet achter de balk van de browser vallen. */
+.dossier-nieuw,.dossier-groot{max-height:calc(100dvh - 32px)}
 .dossier-nieuw{width:min(560px,calc(100vw - 32px))}
-.dossier-nieuw h2{font-size:22px;margin:0 0 12px}
-.dossier-voorbeeld{display:grid;place-items:center;min-height:180px;margin-bottom:14px;border-radius:var(--radius-s);background:var(--grijs-2);color:var(--stil);font-weight:700;overflow:hidden}
+.dossier-nieuw h2{font-size:22px;margin:0 0 12px;outline:none}
+.dossier-voorbeeld{display:grid;place-items:center;min-height:160px;margin-bottom:14px;border-radius:var(--radius-s);background:var(--grijs-2);color:var(--stil);font-weight:700;overflow:hidden}
 .dossier-voorbeeld img{display:block;width:100%;max-height:calc(100dvh - 300px);object-fit:contain}
+.dossier-groot figure img{max-height:calc(100dvh - 270px)}
 .dossier-titel{display:grid;gap:6px;margin-bottom:14px}
 .dossier-titel .label{margin:0}
 .dossier-titel .veld{width:100%}
 .dossier-nieuw .knoppen,.dossier-bewerk .knoppen{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
-.dossier-bewerk .knoppen .link{font-size:14px}
 .dossier-bewerk{width:min(560px,100%);margin:0 auto}
-.foto-fab{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:calc(max(20px,env(safe-area-inset-bottom)) + 54px);z-index:44;display:none;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--verloop-zwart);color:var(--wit);box-shadow:var(--zacht-hoog);transition:transform .3s var(--veer)}
+.dossier-bewerk .knoppen{justify-content:space-between}
+.dossier-bewerk .knoppen .link{font-size:14px}
+.dossier-acties{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+.dossier-groot-titel{display:block;font-weight:700;overflow-wrap:anywhere}
+.dossier-groot figcaption{width:min(560px,100%);margin-left:auto;margin-right:auto}
+/* Staat het venster van Feedback open, dan gaat de cameraknop eronder weg. */
+body:has(.feedback-paneel) .foto-fab{visibility:hidden}
+.foto-fab{position:fixed;right:calc(max(20px,env(safe-area-inset-right)) - 6px);bottom:calc(max(20px,env(safe-area-inset-bottom)) + 56px);z-index:44;display:none;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--verloop-zwart);color:var(--wit);box-shadow:0 0 0 2px rgba(255,255,255,.92),var(--zacht-hoog);transition:transform .3s var(--veer)}
 .foto-fab:active{transform:scale(.94)}
 @media (max-width:760px){
   .foto-fab{display:grid}
-  .dossier-raster{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  .fotodossier .blokkop{flex-wrap:wrap}
+  .dossier-raster{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+  .dossier-nieuw,.dossier-groot{width:calc(100vw - 20px);max-width:none;max-height:calc(100dvh - 20px);padding:12px}
+  .dossier-nieuw h2{font-size:19px;margin:2px 0 10px}
+  .dossier-voorbeeld img{max-height:calc(100dvh - 318px)}
+  /* 16px: bij een kleinere letter zoomt de iPhone in zodra je in het veld tikt. */
+  .dossier-titel .veld{height:44px;font-size:16px}
+  .dossier-nieuw .knoppen{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .dossier-nieuw .knoppen .knop{grid-column:1/-1;height:48px;justify-content:center;font-size:16px}
+  .dossier-nieuw .knoppen .link{display:grid;place-items:center;height:44px;border:var(--rand);border-radius:var(--rond);background:var(--wit);font-size:15px;text-decoration:none}
+  .dossier-bewerk .knoppen .knop{height:44px;padding:0 22px;font-size:15px}
+  .dossier-bewerk .knoppen .link{padding:12px 2px;font-size:15px}
+  .dossier-groot figure img{max-height:calc(100dvh - 290px)}
+  /* Feedback: op de telefoon alleen het icoon, zodat er minder van de pagina onder zit en de cameraknop erboven past. */
+  .feedback-knop{width:44px;height:44px;padding:0;justify-content:center}
+  .feedback-knop svg{width:20px;height:20px}
+  .feedback-woord{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
 @media print{.foto-fab{display:none}}
 
