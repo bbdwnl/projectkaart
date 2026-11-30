@@ -336,6 +336,7 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .kop.zonder-stoplicht{grid-template-columns:1fr}
 
 /* ---------- tabbladen ---------- */
+.tabbalk .weergave-knop{flex:none;white-space:nowrap}
 .tabbalk{position:sticky;top:64px;z-index:25;display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:44px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:var(--rand)}
 #tabanker{scroll-margin-top:64px}
 .tabrij{position:relative;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
@@ -343,6 +344,8 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .tabrij button:hover{color:var(--zwart)}
 .tabrij button[aria-selected="true"]{color:var(--zwart)}
 .tabrij button .tab{height:20px;font-size:9.5px}
+/* Zes tabbladen: onder 1200px iets minder ruimte ertussen, zodat ze op een liggende iPad naast Weergave aanpassen passen. */
+@media (max-width:1200px){.tabrij button{padding-left:12px;padding-right:12px}}
 .tab-indicator{position:absolute;bottom:0;left:0;height:6px;background:var(--zwart);border-radius:6px 6px 0 0;transition:transform .55s var(--veer),width .55s var(--veer)}
 .tab-indicator.direct{transition:none}
 .paneel section.blok{padding-top:40px}
@@ -1320,3 +1323,22 @@ fieldset.kaal:disabled .inst-nieuw,fieldset.kaal:disabled .inst-knopjes button,f
 .koppelen-kaart p,.koppelen-kaart ul{margin:0}
 .koppelen-kaart ul{padding-left:20px;display:grid;gap:4px}
 .koppelen-knoppen{display:flex;align-items:center;gap:14px;margin-top:8px}
+
+/* ---------- invoervelden op een aanraakscherm (beslissing 51) ----------
+   iPhone en iPad zoomen in zodra je in een veld tikt waarvan de letter kleiner is dan 16px, en zoomen daarna niet
+   vanzelf terug. Op een aanraakscherm is elk veld daarom minstens 16px. Met !important, omdat de thema's en onderdelen
+   kleinere maten zetten met meer specificiteit; dit is een ondergrens van het apparaat, geen keuze van een onderdeel.
+   Velden die al groter zijn (de inlogcode, de code van een leverancier, het datumvenster) blijven zoals ze zijn. */
+/* De kop van de projectkaart op de telefoon: de keuzes (fase, subfase, eigenaar) elk op een eigen regel over de hele
+   breedte, zodat ze met de grotere letter niet ongelijk onder elkaar springen en de hele regel aan te tikken is. */
+@media (max-width:760px){
+  .meta{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch}
+  .meta .chip{width:100%;min-height:40px}
+  .meta .chip select{flex:1;min-width:0;text-overflow:ellipsis}
+  .meta .chip>.label{flex:none;min-width:64px}
+}
+@media (pointer:coarse){
+  /* De statuskolom van de takenlijst (app/lib/weergave.ts): "Volgende fase" in 16px past niet in 128px. */
+  :root{--kol-status:156px}
+  :is(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color],[type=hidden]),select,textarea):not(.login-code,.code-invoer,.datumvenster-veld .veld){font-size:16px!important}
+}

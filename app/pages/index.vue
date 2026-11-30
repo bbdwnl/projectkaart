@@ -179,7 +179,7 @@ async function maakProject() {
     <PlanningSignalen v-else-if="weergave === 'aandachtspunten'" :lijst="punten" />
     <template v-else>
       <div class="filters projectfilters">
-        <input v-model="zoek" class="veld zoekveld" type="search" placeholder="Zoek op naam, nummer, plaats of persoon" aria-label="Zoek een project">
+        <input v-model="zoek" class="veld zoekveld" type="search" placeholder="Zoek naam, nummer, plaats of persoon" aria-label="Zoek een project">
         <div ref="acties" class="filter-acties">
           <div class="seg gridview-knoppen" role="group" aria-label="Eén kolom over de hele breedte">
             <span class="grid-icoon-kop" aria-hidden="true">

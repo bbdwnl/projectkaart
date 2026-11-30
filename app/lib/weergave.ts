@@ -57,7 +57,8 @@ export const KOLOMMEN: { id: string, breedte: string, schakelbaar?: keyof Weerga
   { id: 'deadline', breedte: '116px', schakelbaar: 'deadline' },
   { id: 'akkoord', breedte: '62px', schakelbaar: 'akkoord' },
   { id: 'document', breedte: '186px', schakelbaar: 'document' },
-  { id: 'status', breedte: '128px' },
+  // Op een aanraakscherm breder (main.css): de keuzelijst heeft daar een letter van 16px.
+  { id: 'status', breedte: 'var(--kol-status,128px)' },
   { id: 'knop', breedte: '32px' },
 ]
 

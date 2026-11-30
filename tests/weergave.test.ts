@@ -26,6 +26,6 @@ describe('leesWeergave', () => {
 describe('kolomSjabloon', () => {
   it('laat uitgezette kolommen weg', () => {
     const w = leesWeergave({ taken: { kolommen: { document: false, akkoord: false } } })
-    expect(kolomSjabloon(w)).toBe('86px minmax(0,1fr) 104px 116px 128px 32px')
+    expect(kolomSjabloon(w)).toBe('86px minmax(0,1fr) 104px 116px var(--kol-status,128px) 32px')
   })
 })
