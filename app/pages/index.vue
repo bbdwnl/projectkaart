@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import type { Fase, Project, Taak, Uitzondering } from '~/lib/types'
+import type { Actie, Fase, Project, Taak, Uitzondering } from '~/lib/types'
 import { FASEN, faseInfo, faseKleur, MENSEN, ROLLEN } from '~/lib/fasen'
 import { maakSlug } from '~/lib/leads'
 import { isAfgehandeld, kaartjesVan, KOLOMMEN, namenVan, pastPersoon, pastWie, personen, SORTEERDATUM, sorteerKaartjes, SORTERINGEN, vindt, type Kaartje } from '~/lib/overzicht'
 import { vandaag } from '~/lib/datum'
 import { signalen, SOORTEN } from '~/lib/signalen'
+import { actiepunten, type Actiepunt } from '~/lib/actiepunten'
 
 // De lopende projecten in vier kolommen: haalbaarheid, ontwikkeling, uitvoering en nazorg. Per kolom het dringendste
 // bovenaan; met de knoppen boven de kolommen zie je er één over de hele breedte. Daarnaast een planningsoverzicht (de
-// prognose van haalbaarheid over de lopende projecten heen), te filteren op fase, en wat daarin opvalt. Leads staan
+// prognose van haalbaarheid over de lopende projecten heen), te filteren op fase, wat daarin opvalt, en de actiepunten
+// uit het overleg van alle projecten (beslissing 52). Leads staan
 // onder Acquisitie. Afgehandelde nazorg staat er alleen als je die laat zien, apart onderaan de kolom Nazorg.
 useHead({ title: 'Projecten · Projectkaart' })
 const bron = useBron()
@@ -19,16 +21,38 @@ const fout = ref('')
 const projecten = ref<Project[]>([])
 const taken = ref<Taak[]>([])
 const catalogus = ref<Uitzondering[]>([])
+const alleActies = ref<Actie[]>([])
 const zoek = ref('')
 const { sortering, wie, pl, oz, prio, afgehandeld } = useOverzichtKeuze('/')
-const weergave = useTabblad<'kolommen' | 'planning' | 'aandachtspunten'>('kolommen', ['kolommen', 'planning', 'aandachtspunten'])
+const weergave = useTabblad<'kolommen' | 'planning' | 'aandachtspunten' | 'actiepunten'>('kolommen', ['kolommen', 'planning', 'aandachtspunten', 'actiepunten'])
 /** Wat opvalt in de planning, het ernstigste eerst; de pil op het tabblad krijgt de kleur daarvan. */
 const punten = computed(() => signalen(projecten.value, nu))
+/** De acties van alle projecten; de pil op het tabblad telt wat open staat, in baksteen als er iets te laat is. */
+const actieLijst = computed(() => actiepunten(alleActies.value, projecten.value, nu))
+const pilActies = computed(() => {
+  const open = actieLijst.value.filter(x => x.stand !== 'gereed')
+  return open.length ? { licht: open.some(x => x.stand === 'telaat') ? 'telaat' as const : 'open' as const, tekst: String(open.length) } : null
+})
 const tabs = computed(() => [
   { id: 'kolommen' as const, naam: 'Overzicht' },
   { id: 'planning' as const, naam: 'Planningsoverzicht' },
   { id: 'aandachtspunten' as const, naam: 'Aandachtspunten', pil: punten.value.length ? { licht: SOORTEN[punten.value[0]!.soort].licht, tekst: String(punten.value.length) } : null },
+  { id: 'actiepunten' as const, naam: 'Actiepunten', pil: pilActies.value },
 ])
+
+/** Gereed of weer open, meteen op het scherm; bij een fout terug. */
+async function zetGereed(x: Actiepunt, gereed: boolean) {
+  const vorige = x.a
+  const zet = (a: Actie) => (alleActies.value = alleActies.value.map(y => (y.id === a.id ? a : y)))
+  zet({ ...vorige, gereed })
+  try {
+    zet(await bron.bewaarActie(vorige.id, { gereed }))
+    toon(gereed ? `${x.p.naam}, actie ${x.nr}: gereed` : `${x.p.naam}, actie ${x.nr}: weer open`)
+  } catch (e) {
+    zet(vorige)
+    toon(foutTekst(e), 'fout')
+  }
+}
 const datumBij = (p: Project) => {
   const d = SORTEERDATUM[sortering.value]
   return d ? { naam: d.naam, waarde: p[d.veld] } : null
@@ -37,7 +61,7 @@ const datumBij = (p: Project) => {
 async function laad(stil = false) {
   if (!stil) stand.value = 'laden'
   try {
-    ;[projecten.value, taken.value, catalogus.value] = await Promise.all([bron.projecten(), bron.taken(), bron.uitzonderingen()])
+    ;[projecten.value, taken.value, catalogus.value, alleActies.value] = await Promise.all([bron.projecten(), bron.taken(), bron.uitzonderingen(), bron.acties()])
     stand.value = 'klaar'
   } catch (e) {
     if (stil) return
@@ -47,7 +71,7 @@ async function laad(stil = false) {
 }
 onMounted(() => laad())
 // Live: wat een ander wijzigt, verschijnt vanzelf.
-useLive(() => [{ tabel: 'projecten' }, { tabel: 'taken' }], () => laad(true))
+useLive(() => [{ tabel: 'projecten' }, { tabel: 'taken' }, { tabel: 'acties' }], () => laad(true))
 
 const kaartjes = computed(() => sorteerKaartjes(kaartjesVan(projecten.value.filter(p => KOLOMMEN.includes(p.fase)), taken.value, catalogus.value, nu), sortering.value))
 /** Past een kaartje door alle filters, behalve het genoemde: zo zegt het getal bij een keuze wat je krijgt. */
@@ -177,6 +201,7 @@ async function maakProject() {
     <div v-else-if="stand === 'fout'" class="leeg-staat">{{ fout }} <button type="button" class="link" @click="laad()">Probeer het opnieuw</button></div>
     <PlanningOverzicht v-else-if="weergave === 'planning'" :projecten="projecten" :lagen="['prognose', 'lopend']" fasefilter />
     <PlanningSignalen v-else-if="weergave === 'aandachtspunten'" :lijst="punten" />
+    <PlanningActiepunten v-else-if="weergave === 'actiepunten'" :lijst="actieLijst" :nu="nu" @gereed="zetGereed" />
     <template v-else>
       <div class="filters projectfilters">
         <input v-model="zoek" class="veld zoekveld" type="search" placeholder="Zoek naam, nummer, plaats of persoon" aria-label="Zoek een project">

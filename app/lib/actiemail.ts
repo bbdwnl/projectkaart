@@ -1,5 +1,6 @@
 import type { Actie, Project } from './types'
 import { fmt, naarDatum } from './datum'
+import { actieNummers } from './actiepunten'
 
 // De mails aan actiehouders (zoals in het prototype): een herinnering vóór het overleg en de open acties erna.
 // De app verstuurt niets zelf: hij opent een kant-en-klare mail in Outlook of het mailprogramma, of je kopieert hem.
@@ -12,10 +13,7 @@ export interface Actiehouder {
 
 /** Per actiehouder zijn open acties (met tekst), over alle projecten; genummerd zoals op de kaart. */
 export function actiehouders(acties: Actie[], projecten: Pick<Project, 'id' | 'naam' | 'slug'>[], nu: Date): Actiehouder[] {
-  const nummer = new Map<string, number>()
-  for (const p of projecten) {
-    acties.filter(a => a.project_id === p.id).sort((a, b) => a.aangemaakt_op.localeCompare(b.aangemaakt_op)).forEach((a, i) => nummer.set(a.id, i + 1))
-  }
+  const nummer = actieNummers(acties)
   const per = new Map<string, Actiehouder>()
   for (const a of acties) {
     const p = projecten.find(x => x.id === a.project_id)

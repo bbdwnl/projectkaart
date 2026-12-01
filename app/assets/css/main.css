@@ -598,6 +598,30 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .signalen li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:baseline;font-size:14.5px;line-height:21px}
 .signalen li a{font-weight:700;text-underline-offset:3px}
 @media (max-width:760px){.signalen li{grid-template-columns:1fr;gap:4px}}
+/* actiepunten van alle projecten (beslissing 52) */
+.actiepunten{margin-top:22px}
+.actiepunten>.klein{margin:0 0 14px;max-width:52em}
+.actiepunten .te-laat{color:var(--baksteen-diep)}
+.actiepunten .filters{margin-bottom:14px}
+.actiepunten-lijst{list-style:none;margin:0;padding:0;position:relative;border-top:var(--lijn-dun)}
+.actiepunten-lijst li{display:grid;grid-template-columns:96px minmax(0,1fr) 32px;gap:12px;align-items:baseline;padding:12px 0 12px 14px;border-bottom:var(--lijn-dun)}
+.actiepunten-lijst li>.tab{justify-self:start}
+.actiepunten-lijst li.telaat{box-shadow:inset 4px 0 0 var(--baksteen)}
+.actiepunt-wanneer{white-space:nowrap}
+.actiepunten-lijst .akkoord{align-self:center;justify-self:end}
+.actiepunt{display:grid;gap:3px;min-width:0}
+.actiepunt-wat{font-size:15px;line-height:21px;font-weight:600;overflow-wrap:anywhere}
+.actiepunten-lijst li.gereed .actiepunt-wat{color:var(--stil);text-decoration:line-through;text-decoration-thickness:1px}
+.actiepunt small{font-size:13px;line-height:19px;color:var(--stil)}
+.actiepunt small a{font-weight:700;color:var(--zwart);text-underline-offset:3px}
+@media (max-width:760px){
+  .actiepunten-lijst li{grid-template-columns:minmax(0,1fr) 32px;gap:6px 12px}
+  .actiepunten-lijst li>.tab{grid-column:1;justify-self:start}
+  .actiepunten-lijst .actiepunt{grid-column:1}
+  .actiepunten-lijst .akkoord{grid-column:2;grid-row:1/span 2}
+  .actiepunten-lijst .akkoord input{width:26px;height:26px}
+  :root[data-thema="zakelijk"] .actiepunten-lijst .akkoord input{width:22px;height:22px}
+}
 
 /* leveranciers per discipline (Details) */
 .disciplines{margin-bottom:30px}
