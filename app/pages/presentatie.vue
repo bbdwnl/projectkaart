@@ -2,7 +2,7 @@
 import type { Actie, Project, Taak, Uitzondering } from '~/lib/types'
 import { kaartjesVan, KOLOMMEN, overzichtZin } from '~/lib/overzicht'
 import { vandaag } from '~/lib/datum'
-import { BORD_MATEN, BORD_MIN_BREED, bordRijen, bordRijHoogte, komendeMijlpalen, KOLOM_MATEN, msTotHerladen, pasBord, pasKolommen, SCHERM_FASEN, schermKaartjes, volgendePoging } from '~/lib/presentatie'
+import { BORD_MATEN, BORD_MIN_BREED, bordRijen, bordRijHoogte, komendeMijlpalen, KOLOM_MATEN, MEER_HOOG, msTotHerladen, pasBord, pasKolommen, SCHERM_FASEN, schermKaartjes, topPerFase, volgendePoging } from '~/lib/presentatie'
 import { signalen } from '~/lib/signalen'
 import { actiepunten } from '~/lib/actiepunten'
 
@@ -66,6 +66,8 @@ const kaartjes = computed(() => schermKaartjes(
   kaartjesVan(projecten.value.filter(p => KOLOMMEN.includes(p.fase)), taken.value, catalogus.value, nu.value), instellingen.value,
 ))
 const zin = computed(() => overzichtZin(kaartjes.value))
+/** Wat er van elke fase op het scherm staat: de dringendste (de top uit de instellingen); de rest als "en nog 3 meer". */
+const opScherm = computed(() => topPerFase(kaartjes.value, instellingen.value.top))
 const tijd = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 
 // ---------- De ruimte voor de weergave ----------
@@ -83,14 +85,21 @@ watch(podiumEl, (el) => {
 
 // ---------- Kolommen: de fasen die aan staan, en hoe groot de tegels kunnen zijn ----------
 const fasenAan = computed(() => SCHERM_FASEN.filter(f => instellingen.value.fasen[f]))
-const kolomIndeling = computed(() => pasKolommen(
-  fasenAan.value.map(f => kaartjes.value.filter(k => k.p.fase === f).length), podium.breedte, podium.hoogte,
-  KOLOM_MATEN[instellingen.value.details ? 'details' : 'basis'],
-))
+const kolomIndeling = computed(() => {
+  const m = KOLOM_MATEN[instellingen.value.details ? 'details' : 'basis']
+  // Valt er in een fase iets buiten de top, dan komt daar een regel onder: die hoogte gaat van de tegels af.
+  const metRegel = fasenAan.value.some(f => opScherm.value.meer[f])
+  return pasKolommen(
+    fasenAan.value.map(f => opScherm.value.getoond.filter(k => k.p.fase === f).length), podium.breedte, podium.hoogte,
+    metRegel ? { ...m, kopHoog: m.kopHoog + MEER_HOOG } : m,
+  )
+})
 
 // ---------- Vertrekbord: de regels, hoe groot ze kunnen zijn en of er pagina's nodig zijn ----------
-const rijen = computed(() => bordRijen(kaartjes.value, nu.value))
-const bordIndeling = computed(() => pasBord(rijen.value.length, podium.breedte, podium.hoogte, BORD_MATEN, BORD_MIN_BREED[instellingen.value.details ? 'details' : 'basis']))
+const rijen = computed(() => bordRijen(opScherm.value.getoond, nu.value))
+const meerOpBord = computed(() => fasenAan.value.reduce((a, f) => a + (opScherm.value.meer[f] ?? 0), 0))
+/** De regel "en nog 3 meer" telt mee als regel van het bord. */
+const bordIndeling = computed(() => pasBord(rijen.value.length + (meerOpBord.value ? 1 : 0), podium.breedte, podium.hoogte, BORD_MATEN, BORD_MIN_BREED[instellingen.value.details ? 'details' : 'basis']))
 watchEffect(() => {
   schaal.value = instellingen.value.weergave === 'kolommen' ? kolomIndeling.value.schaal : bordIndeling.value.schaal
 })
@@ -171,8 +180,8 @@ onBeforeUnmount(() => {
       <PresentatieKop :zin="zin" :klok="instellingen.klok" :bijgewerkt="bijgewerkt" :storing="storing" />
       <div class="pr-inhoud" :class="{ 'met-zijbalk': instellingen.zijbalk }">
         <div ref="podiumEl" class="pr-podium" :style="{ fontSize: `${schaal * 16}px` }">
-          <PresentatieKolommen v-if="instellingen.weergave === 'kolommen'" :kaartjes="kaartjes" :fasen="fasenAan" :indeling="kolomIndeling" :details="instellingen.details" :nu="nu" :tik="tik" />
-          <PresentatieBord v-else :rijen="rijen" :indeling="bordIndeling" :rij-hoogte="bordRijHoogte(bordIndeling, podium.hoogte, BORD_MATEN)" :details="instellingen.details" :tik="tik" />
+          <PresentatieKolommen v-if="instellingen.weergave === 'kolommen'" :kaartjes="opScherm.getoond" :meer="opScherm.meer" :fasen="fasenAan" :indeling="kolomIndeling" :details="instellingen.details" :nu="nu" :tik="tik" />
+          <PresentatieBord v-else :rijen="rijen" :meer="meerOpBord" :indeling="bordIndeling" :rij-hoogte="bordRijHoogte(bordIndeling, podium.hoogte, BORD_MATEN)" :details="instellingen.details" :tik="tik" />
         </div>
         <PresentatieZijbalk v-if="instellingen.zijbalk" :mijlpalen="mijlpalen" :signalen="aandachtspunten" :acties="actiesTeLaat" :nu="nu" />
       </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SCHERM_FASEN, VERVERS_KEUZES, VOORINSTELLINGEN, type SchermFase } from '~/lib/presentatie'
+import { SCHERM_FASEN, TOP_KEUZES, VERVERS_KEUZES, VOORINSTELLINGEN, type SchermFase } from '~/lib/presentatie'
 import { faseInfo } from '~/lib/fasen'
 
 // De bediening van de presentatie: verschijnt als je de muis beweegt. De drie voorinstellingen, en daaronder de
@@ -47,6 +47,12 @@ const enigeFase = (f: SchermFase) => instellingen.value.fasen[f] && SCHERM_FASEN
         <span class="pr-naam">Verversen<small>Hoe vaak het scherm de gegevens ophaalt</small></span>
         <div class="pr-keuze" role="group" aria-label="Verversen">
           <button v-for="m in VERVERS_KEUZES" :key="m" type="button" :aria-pressed="instellingen.ververs === m" @click="instellingen.ververs = m">{{ m }} min</button>
+        </div>
+      </div>
+      <div class="pr-rij">
+        <span class="pr-naam">Top per fase<small>De dringendste eerst; de rest staat als "en nog 3 meer"</small></span>
+        <div class="pr-keuze" role="group" aria-label="Top per fase">
+          <button v-for="t in TOP_KEUZES" :key="t" type="button" :aria-pressed="instellingen.top === t" @click="instellingen.top = t">{{ t || 'Alles' }}</button>
         </div>
       </div>
       <div class="pr-rij pr-fasen">

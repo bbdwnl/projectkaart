@@ -65,6 +65,7 @@ De instellingen staan per apparaat in een cookie (`projectkaart_presentatie`, ee
 | Donker | aan · uit | uit |
 | Klok | aan · uit | aan |
 | Verversen | elke 15 · 30 · 60 minuten | 30 |
+| Top per fase (toegevoegd 04-12, na oplevering) | 5 · 10 · 15 · 20 · alles: per fase de zoveel dringendste; de rest staat als "en nog 3 meer" | 15 |
 | Fasen | Haalbaarheid, Ontwikkeling, Uitvoering, Nazorg (elk aan of uit) | alle vier |
 
 Een voorinstelling zet de eerste vier in één keer:
@@ -75,7 +76,7 @@ Een voorinstelling zet de eerste vier in één keer:
 | **Extra info** | Kolommen | aan | aan | uit |
 | **Creatief** | Vertrekbord | aan | uit | aan |
 
-Wijk je daarvan af, dan staat er **Aangepast**. Klok, verversen en fasen horen niet bij een voorinstelling: die
+Wijk je daarvan af, dan staat er **Aangepast**. Klok, verversen, top per fase en fasen horen niet bij een voorinstelling: die
 blijven zoals je ze zette. Leads staan er niet op (zoals op Projecten), afgehandelde nazorg ook niet.
 
 ### Weergave Kolommen

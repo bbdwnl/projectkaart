@@ -1450,6 +1450,8 @@ fieldset.kaal:disabled .inst-nieuw,fieldset.kaal:disabled .inst-knopjes button,f
 .pr-tegels{display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--pr-rijen),auto);grid-template-columns:repeat(var(--pr-kolommen),minmax(0,1fr));gap:.625em}
 .pr-geen{padding:.6em 0;color:var(--pr-stil);font-size:.95em}
 .pr-fase.leeg .pr-fase-rol{display:none}
+/* Wat buiten de top van een fase valt: één regel onder de tegels (MEER_HOOG in lib/presentatie.ts: 30). */
+.pr-meer{display:flex;align-items:center;height:1.875em;padding-left:.3em;font-weight:700;color:var(--pr-stil)}
 .pr-tegel{display:grid;align-content:start;gap:.22em;height:4.75em;min-width:0;padding:.5em .75em .5em .7em;overflow:hidden;background:var(--pr-vlak);border:.125em solid var(--pr-rand);border-left:.5em solid var(--pr-open);border-radius:.65em;animation:pr-tik .5s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--pr-i,0) * 28ms)}
 .pr-tegel.details{height:7.5em;gap:.26em}
 .pr-tegel[data-licht="telaat"]{border-left-color:var(--pr-telaat)}
@@ -1535,5 +1537,7 @@ fieldset.kaal:disabled .inst-nieuw,fieldset.kaal:disabled .inst-knopjes button,f
 .pr-b-stand b{display:inline-block;padding:.22em .65em;border-radius:.3em;background:var(--pr-klaar);color:#111;font-size:.86em;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
 .pr-b-stand b[data-licht="telaat"]{background:var(--pr-telaat)}
 .pr-b-stand b[data-licht="letop"]{background:var(--pr-letop)}
+/* De laatste regel van het bord: wat buiten de top valt. Een regel van het bord, zonder plaatje. */
+.pr-bord-rij.pr-bord-meer{display:flex;align-items:center;padding:0 .8em;background:none;box-shadow:inset 0 0 0 .07em var(--pr-lijn);font-weight:700;color:var(--pr-stil)}
 @keyframes pr-klap{0%{transform:rotateX(-88deg);opacity:0}55%{opacity:1}100%{transform:rotateX(0)}}
 @media (prefers-reduced-motion:reduce){.pr-bord-rij{animation:none}}

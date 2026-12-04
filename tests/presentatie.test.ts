@@ -4,7 +4,7 @@ import { maakDemoGegevens } from './voorbeeldgegevens'
 import { isAfgehandeld, kaartjesVan, KOLOMMEN, overzichtZin } from '~/lib/overzicht'
 import {
   BORD_MIN_BREED, bordRijen, bordRijHoogte, komendeMijlpalen, leesPresentatie, metVoorinstelling, msTotHerladen, pasBord, pasKolommen, PRESENTATIE_STANDAARD, schermKaartjes,
-  standTekst, volgendePoging, VOORINSTELLINGEN, voorinstellingVan,
+  standTekst, TOP_KEUZES, topPerFase, volgendePoging, VOORINSTELLINGEN, voorinstellingVan,
 } from '~/lib/presentatie'
 
 describe('presentatie: instellingen', () => {
@@ -28,6 +28,15 @@ describe('presentatie: instellingen', () => {
     expect(extra).toMatchObject({ weergave: 'kolommen', details: true, zijbalk: true, donker: false })
     expect(metVoorinstelling(extra, 'creatief')).toMatchObject({ weergave: 'vertrekbord', details: true, zijbalk: false, donker: true })
     expect(voorinstellingVan({ ...extra, donker: true })).toBe('aangepast')
+  })
+  it('toont per fase standaard de 15 dringendste; de keuze is 5, 10, 15, 20 of alles', () => {
+    expect(PRESENTATIE_STANDAARD.top).toBe(15)
+    expect([...TOP_KEUZES]).toEqual([5, 10, 15, 20, 0]) // 0 = alles
+    expect(leesPresentatie({ top: 10 }).top).toBe(10)
+    expect(leesPresentatie({ top: 0 }).top).toBe(0)
+    expect(leesPresentatie({ top: 7 }).top).toBe(15) // geen keuze: de standaard
+    expect(leesPresentatie({ weergave: 'vertrekbord' }).top).toBe(15) // een cookie van vóór deze instelling
+    expect(metVoorinstelling({ ...PRESENTATIE_STANDAARD, top: 5 }, 'creatief').top).toBe(5) // hoort niet bij een voorinstelling
   })
   it('laat klok, verversen en fasen staan bij een voorinstelling', () => {
     const eigen = { ...PRESENTATIE_STANDAARD, klok: false, ververs: 60 as const, fasen: { ...PRESENTATIE_STANDAARD.fasen, nazorg: false } }
@@ -112,6 +121,26 @@ describe('presentatie: wat er op het scherm staat', () => {
     expect(s.some(k => k.p.fase === 'ontwikkeling')).toBe(false)
     expect(s.every(k => !isAfgehandeld(k.p))).toBe(true)
     expect(schermKaartjes(kaartjes, PRESENTATIE_STANDAARD).length).toBe(kaartjes.filter(k => !isAfgehandeld(k.p)).length)
+  })
+  it('houdt per fase de x dringendste over en telt de rest', () => {
+    const inFase = (lijst: typeof kaartjes, f: string) => lijst.filter(k => k.p.fase === f)
+    const ontwikkeling = inFase(kaartjes, 'ontwikkeling')
+    expect(ontwikkeling.length).toBeGreaterThan(15) // de voorbeeldgegevens: 18 in ontwikkeling
+    const { getoond, meer } = topPerFase(kaartjes, 15)
+    expect(inFase(getoond, 'ontwikkeling')).toEqual(ontwikkeling.slice(0, 15)) // de eerste 15: het dringendste eerst
+    expect(meer.ontwikkeling).toBe(ontwikkeling.length - 15)
+    expect(inFase(getoond, 'uitvoering')).toEqual(inFase(kaartjes, 'uitvoering')) // een fase met minder blijft heel
+    expect(meer.uitvoering ?? 0).toBe(0)
+    expect(getoond.length + Object.values(meer).reduce((a, b) => a + (b ?? 0), 0)).toBe(kaartjes.length)
+    // de volgorde over de fasen heen blijft die van het overzicht
+    expect(getoond).toEqual(kaartjes.filter(k => getoond.includes(k)))
+  })
+  it('toont alles als de top op alles staat, en nooit meer dan de top', () => {
+    expect(topPerFase(kaartjes, 0)).toEqual({ getoond: kaartjes, meer: {} })
+    const vijf = topPerFase(kaartjes, 5)
+    for (const f of ['haalbaarheid', 'ontwikkeling', 'uitvoering', 'nazorg']) expect(vijf.getoond.filter(k => k.p.fase === f).length).toBeLessThanOrEqual(5)
+    expect(vijf.meer.uitvoering).toBe(kaartjes.filter(k => k.p.fase === 'uitvoering').length - 5)
+    expect(topPerFase([], 15)).toEqual({ getoond: [], meer: {} })
   })
   it('zegt de stand in woorden', () => {
     expect(standTekst({ telaat: 2, letop: 1, open: 3, klaar: 0, later: 0 })).toEqual({ licht: 'telaat', tekst: '2 te laat' })

@@ -12,6 +12,8 @@ export const SCHERM_FASEN: SchermFase[] = ['haalbaarheid', 'ontwikkeling', 'uitv
 /** Om de hoeveel minuten het scherm ververst. */
 export const VERVERS_KEUZES = [15, 30, 60] as const
 const WEERGAVEN = ['kolommen', 'vertrekbord'] as const
+/** Hoeveel projecten er per fase hooguit op het scherm staan; 0 = alles. */
+export const TOP_KEUZES = [5, 10, 15, 20, 0] as const
 
 /** Wat het scherm toont. Per apparaat bewaard in een cookie. */
 export interface Presentatie {
@@ -23,6 +25,8 @@ export interface Presentatie {
   donker: boolean
   klok: boolean
   ververs: typeof VERVERS_KEUZES[number]
+  /** Per fase de zoveel dringendste; wat daarbuiten valt staat als "en nog 3 meer". 0 = alles. */
+  top: typeof TOP_KEUZES[number]
   fasen: Record<SchermFase, boolean>
 }
 
@@ -33,13 +37,14 @@ export const PRESENTATIE_STANDAARD: Presentatie = {
   donker: false,
   klok: true,
   ververs: 30,
+  top: 15,
   fasen: { haalbaarheid: true, ontwikkeling: true, uitvoering: true, nazorg: true },
 }
 
 export type VoorinstellingId = 'basis' | 'extra' | 'creatief'
 type Gezet = Pick<Presentatie, 'weergave' | 'details' | 'zijbalk' | 'donker'>
 
-/** Een voorinstelling zet weergave, details, zijbalk en donker in één keer. Klok, verversen en fasen blijven staan. */
+/** Een voorinstelling zet weergave, details, zijbalk en donker in één keer. Klok, verversen, top en fasen blijven staan. */
 export const VOORINSTELLINGEN: { id: VoorinstellingId, naam: string, uitleg: string, zet: Gezet }[] = [
   { id: 'basis', naam: 'Basis', uitleg: 'De vier fasen met de projecten als tegels.', zet: { weergave: 'kolommen', details: false, zijbalk: false, donker: false } },
   { id: 'extra', naam: 'Extra info', uitleg: 'Meer per project, en rechts de mijlpalen, aandachtspunten en acties te laat.', zet: { weergave: 'kolommen', details: true, zijbalk: true, donker: false } },
@@ -68,6 +73,7 @@ export function leesPresentatie(bewaard: unknown): Presentatie {
   samenvoegen(p as unknown as Record<string, unknown>, bron)
   if (!WEERGAVEN.includes(p.weergave)) p.weergave = PRESENTATIE_STANDAARD.weergave
   if (!VERVERS_KEUZES.includes(p.ververs)) p.ververs = PRESENTATIE_STANDAARD.ververs
+  if (!TOP_KEUZES.includes(p.top)) p.top = PRESENTATIE_STANDAARD.top
   // Een scherm zonder fasen is leeg: dan liever alles.
   if (!SCHERM_FASEN.some(f => p.fasen[f])) p.fasen = kopie(PRESENTATIE_STANDAARD.fasen)
   return p
@@ -104,6 +110,9 @@ export const KOLOM_MATEN: Record<'basis' | 'details', KolomMaten> = {
   basis: { tegelBreed: 250, tegelHoog: 76, tussen: 10, kopHoog: 58, faseTussen: 22, min: 0.55, max: 2.6 },
   details: { tegelBreed: 290, tegelHoog: 120, tussen: 10, kopHoog: 58, faseTussen: 22, min: 0.55, max: 2.6 },
 }
+
+/** De hoogte van de regel "en nog 3 meer" onder de tegels van een fase, in pixels bij schaal 1. */
+export const MEER_HOOG = 30
 
 export interface KolomIndeling {
   schaal: number
@@ -201,6 +210,22 @@ export function bordRijHoogte(i: BordIndeling, hoogte: number, m: BordMaten): nu
 /** De projecten van de fasen die aan staan, zonder afgehandelde nazorg. De volgorde (het dringendste eerst) blijft. */
 export function schermKaartjes(kaartjes: Kaartje[], p: Presentatie): Kaartje[] {
   return kaartjes.filter(k => p.fasen[k.p.fase as SchermFase] && !isAfgehandeld(k.p))
+}
+
+/**
+ * Per fase de eerste zoveel projecten (ze staan al op urgentie: het dringendste eerst) en hoeveel er per fase buiten
+ * vallen: die staan op het scherm als "en nog 3 meer". top 0 = alles. De volgorde over de fasen heen blijft.
+ */
+export function topPerFase(kaartjes: Kaartje[], top: number): { getoond: Kaartje[], meer: Partial<Record<SchermFase, number>> } {
+  if (!top) return { getoond: kaartjes, meer: {} }
+  const gezien: Partial<Record<string, number>> = {}
+  const meer: Partial<Record<SchermFase, number>> = {}
+  const getoond = kaartjes.filter((k) => {
+    const n = (gezien[k.p.fase] = (gezien[k.p.fase] ?? 0) + 1)
+    if (n > top) meer[k.p.fase as SchermFase] = n - top
+    return n <= top
+  })
+  return { getoond, meer }
 }
 
 /** De stand van een project in woorden: een kleur staat er nooit alleen. */
