@@ -78,3 +78,73 @@ export function voorinstellingVan(p: Presentatie): VoorinstellingId | 'aangepast
 export function metVoorinstelling(p: Presentatie, id: VoorinstellingId): Presentatie {
   return { ...kopie(p), ...VOORINSTELLINGEN.find(v => v.id === id)!.zet }
 }
+
+// ---------- Passend op het scherm ----------
+// Niets scrolt op een scherm aan de muur. De pagina zet één lettergrootte (schaal × 16px) en alle maten staan in em;
+// deze functies rekenen uit hoe groot die schaal kan zijn.
+
+/** Maten in pixels bij schaal 1 (lettergrootte 16px). */
+export interface KolomMaten {
+  tegelBreed: number
+  tegelHoog: number
+  /** Tussen twee tegels, in beide richtingen. */
+  tussen: number
+  /** De kop van een fase. */
+  kopHoog: number
+  /** Tussen twee fasen. */
+  faseTussen: number
+  min: number
+  max: number
+}
+/** De maten van de opmaak in main.css (blok presentatie): wijzigt de opmaak, dan hier ook. */
+export const KOLOM_MATEN: Record<'basis' | 'details', KolomMaten> = {
+  basis: { tegelBreed: 250, tegelHoog: 74, tussen: 10, kopHoog: 58, faseTussen: 22, min: 0.55, max: 2.6 },
+  details: { tegelBreed: 280, tegelHoog: 132, tussen: 10, kopHoog: 58, faseTussen: 22, min: 0.55, max: 2.6 },
+}
+
+export interface KolomIndeling {
+  schaal: number
+  /** Hoeveel tegels er onder elkaar passen. */
+  rijen: number
+  /** Per fase: hoeveel kolommen tegels. Een lege fase houdt er één. */
+  kolommen: number[]
+}
+
+/**
+ * De grootste schaal waarbij alle tegels op het scherm passen. aantallen: de projecten per fase; breedte en hoogte:
+ * de ruimte voor de fasen, in pixels. Een fase met veel projecten krijgt meer kolommen tegels. Past het ook bij de
+ * kleinste schaal niet, dan die schaal: liever een scherm dat net niet past dan een letter die niemand leest.
+ */
+export function pasKolommen(aantallen: number[], breedte: number, hoogte: number, m: KolomMaten): KolomIndeling {
+  const bij = (s: number) => {
+    const rijen = Math.floor((hoogte - m.kopHoog * s) / ((m.tegelHoog + m.tussen) * s))
+    const kolommen = aantallen.map(n => Math.max(1, Math.ceil(n / Math.max(1, rijen))))
+    const nodig = kolommen.reduce((a, b) => a + b, 0) * (m.tegelBreed + m.tussen) * s + Math.max(0, kolommen.length - 1) * m.faseTussen * s
+    return { rijen, kolommen, nodig }
+  }
+  // Van groot naar klein in stappen van 0,02. Hele stappen tellen (i / 50), zodat de schaal precies twee decimalen
+  // heeft en de controle met dezelfde waarde rekent als wat terugkomt.
+  for (let i = Math.round(m.max * 50); i >= Math.round(m.min * 50); i--) {
+    const s = i / 50
+    const { rijen, kolommen, nodig } = bij(s)
+    if (rijen >= 1 && nodig <= breedte) return { schaal: s, rijen, kolommen }
+  }
+  const { rijen, kolommen } = bij(m.min)
+  return { schaal: m.min, rijen: Math.max(1, rijen), kolommen }
+}
+
+export interface BordMaten { rijHoog: number, kopHoog: number, min: number, max: number }
+export const BORD_MATEN: BordMaten = { rijHoog: 44, kopHoog: 64, min: 0.7, max: 2.4 }
+
+export interface BordIndeling { schaal: number, perPagina: number, paginas: number }
+
+/**
+ * Het vertrekbord: de grootste schaal waarbij alle regels passen. Wordt de letter daarmee kleiner dan de ondergrens,
+ * dan de ondergrens, met zoveel regels per pagina als er dan passen.
+ */
+export function pasBord(aantal: number, hoogte: number, m: BordMaten): BordIndeling {
+  const schaal = Math.min(m.max, hoogte / (m.kopHoog + aantal * m.rijHoog))
+  if (schaal >= m.min) return { schaal, perPagina: aantal, paginas: 1 }
+  const perPagina = Math.max(1, Math.floor((hoogte - m.kopHoog * m.min) / (m.rijHoog * m.min)))
+  return { schaal: m.min, perPagina, paginas: Math.ceil(aantal / perPagina) }
+}
