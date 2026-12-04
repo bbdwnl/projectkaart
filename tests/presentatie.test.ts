@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { leesPresentatie, metVoorinstelling, pasBord, pasKolommen, PRESENTATIE_STANDAARD, VOORINSTELLINGEN, voorinstellingVan } from '~/lib/presentatie'
+import projecten from '~/data/projecten.json'
+import { maakDemoGegevens } from './voorbeeldgegevens'
+import { isAfgehandeld, kaartjesVan, KOLOMMEN, overzichtZin } from '~/lib/overzicht'
+import {
+  bordRijen, komendeMijlpalen, leesPresentatie, metVoorinstelling, msTotHerladen, pasBord, pasKolommen, PRESENTATIE_STANDAARD, schermKaartjes,
+  standTekst, volgendePoging, VOORINSTELLINGEN, voorinstellingVan,
+} from '~/lib/presentatie'
 
 describe('presentatie: instellingen', () => {
   it('begint met de standaard: kolommen, klok aan, elke 30 minuten, alle fasen', () => {
@@ -58,5 +64,66 @@ describe('presentatie: passend op het scherm', () => {
     expect(r.schaal).toBe(0.6)
     expect(r.perPagina).toBe(Math.floor((900 - 60 * 0.6) / (40 * 0.6))) // 36
     expect(r.paginas).toBe(2)
+  })
+})
+
+describe('presentatie: wat er op het scherm staat', () => {
+  const nu = new Date(2026, 9, 12)
+  const g = maakDemoGegevens(nu, projecten)
+  const kaartjes = kaartjesVan(g.projecten.filter(p => KOLOMMEN.includes(p.fase)), g.taken, g.uitzonderingen, nu)
+
+  it('toont alleen de fasen die aan staan, zonder afgehandelde nazorg', () => {
+    const p = { ...PRESENTATIE_STANDAARD, fasen: { ...PRESENTATIE_STANDAARD.fasen, ontwikkeling: false } }
+    const s = schermKaartjes(kaartjes, p)
+    expect(s.length).toBeGreaterThan(0)
+    expect(s.some(k => k.p.fase === 'ontwikkeling')).toBe(false)
+    expect(s.every(k => !isAfgehandeld(k.p))).toBe(true)
+    expect(schermKaartjes(kaartjes, PRESENTATIE_STANDAARD).length).toBe(kaartjes.filter(k => !isAfgehandeld(k.p)).length)
+  })
+  it('zegt de stand in woorden', () => {
+    expect(standTekst({ telaat: 2, letop: 1, open: 3, klaar: 0, later: 0 })).toEqual({ licht: 'telaat', tekst: '2 te laat' })
+    expect(standTekst({ telaat: 0, letop: 1, open: 3, klaar: 0, later: 0 })).toEqual({ licht: 'letop', tekst: '1 let op' })
+    expect(standTekst({ telaat: 0, letop: 0, open: 3, klaar: 4, later: 0 })).toEqual({ licht: 'klaar', tekst: 'Op schema' })
+  })
+  it('zet het vertrekbord op datum van de mijlpaal, zonder datum onderaan', () => {
+    const zonderDatum = { ...kaartjes[0]!, p: { ...kaartjes[0]!.p, naam: 'Zonder datum', datum_casco: null, datum_voorbereiding: null, datum_inkoop: null, datum_afbouw: null, datum_oplevering: null } }
+    const rijen = bordRijen([zonderDatum, ...kaartjes], nu)
+    expect(rijen.length).toBe(kaartjes.length + 1)
+    const met = rijen.filter(r => r.mijlpaal)
+    expect(met.length).toBeGreaterThan(1)
+    for (let i = 1; i < met.length; i++) expect(met[i - 1]!.mijlpaal!.datum.getTime()).toBeLessThanOrEqual(met[i]!.mijlpaal!.datum.getTime())
+    const eersteZonder = rijen.findIndex(r => !r.mijlpaal)
+    expect(eersteZonder).toBeGreaterThan(0)
+    expect(rijen.slice(eersteZonder).every(r => !r.mijlpaal)).toBe(true)
+    expect(rijen.some(r => r.k.p.naam === 'Zonder datum' && r.mijlpaal === null)).toBe(true)
+    expect(rijen[0]!.stand).toEqual(standTekst(rijen[0]!.k.t))
+  })
+  it('geeft de mijlpalen van de komende 35 dagen, de eerste bovenaan', () => {
+    const alle = bordRijen(kaartjes, nu).filter(r => r.mijlpaal && r.mijlpaal.dagen >= 0 && r.mijlpaal.dagen <= 35)
+    const m = komendeMijlpalen(kaartjes, nu)
+    expect(m.length).toBe(alle.length)
+    expect(m.every(x => x.dagen >= 0 && x.dagen <= 35)).toBe(true)
+    for (let i = 1; i < m.length; i++) expect(m[i - 1]!.dagen).toBeLessThanOrEqual(m[i]!.dagen)
+    expect(komendeMijlpalen(kaartjes, nu, 0).every(x => x.dagen === 0)).toBe(true)
+    // Ver genoeg vooruit: dan staat elke mijlpaal die nog komt erin, met de naam van het project erbij.
+    const ver = komendeMijlpalen(kaartjes, nu, 5000)
+    expect(ver.length).toBeGreaterThan(0)
+    expect(ver.every(x => x.project && x.naam)).toBe(true)
+  })
+  it('rekent tot de eerstvolgende 04:00, ook over middernacht', () => {
+    expect(msTotHerladen(new Date(2026, 11, 4, 3, 0))).toBe(60 * 60_000)
+    expect(msTotHerladen(new Date(2026, 11, 4, 4, 0))).toBe(24 * 60 * 60_000)
+    expect(msTotHerladen(new Date(2026, 11, 4, 23, 30))).toBe(4.5 * 60 * 60_000)
+  })
+  it('probeert het na een fout over een minuut opnieuw', () => {
+    expect(volgendePoging(true, 30)).toBe(30 * 60_000)
+    expect(volgendePoging(false, 30)).toBe(60_000)
+  })
+  it('zegt hoeveel projecten lopen en hoeveel taken te laat hebben', () => {
+    const laat = kaartjes.filter(k => k.t.telaat).length
+    expect(laat).toBeGreaterThan(1)
+    expect(overzichtZin(kaartjes)).toBe(`${kaartjes.length} lopende projecten. ${laat} hebben taken die te laat zijn.`)
+    expect(overzichtZin([kaartjes.find(k => k.t.telaat)!])).toBe('1 lopende projecten. 1 heeft taken die te laat zijn.')
+    expect(overzichtZin([])).toBe('0 lopende projecten. Niets te laat.')
   })
 })

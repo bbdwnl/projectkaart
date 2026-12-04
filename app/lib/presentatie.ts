@@ -1,6 +1,9 @@
 // Presentatiemodus (beslissing 53): het projectenoverzicht op de monitor van de afdeling. Hier staat wat geen scherm
 // nodig heeft: de instellingen en de voorinstellingen, het passend maken op het scherm, en wat er getoond wordt.
 // Ontwerp: docs/superpowers/specs/2026-12-04-presentatiemodus-design.md
+import type { Licht } from './types'
+import { isAfgehandeld, type Kaartje } from './overzicht'
+import { volgendeMijlpaal, type Mijlpaal } from './stoplicht'
 
 /** De fasen op het scherm: de kolommen van Projecten. Leads staan er niet op. */
 export type SchermFase = 'haalbaarheid' | 'ontwikkeling' | 'uitvoering' | 'nazorg'
@@ -148,3 +151,49 @@ export function pasBord(aantal: number, hoogte: number, m: BordMaten): BordIndel
   const perPagina = Math.max(1, Math.floor((hoogte - m.kopHoog * m.min) / (m.rijHoog * m.min)))
   return { schaal: m.min, perPagina, paginas: Math.ceil(aantal / perPagina) }
 }
+
+// ---------- Wat er op het scherm staat ----------
+
+/** De projecten van de fasen die aan staan, zonder afgehandelde nazorg. De volgorde (het dringendste eerst) blijft. */
+export function schermKaartjes(kaartjes: Kaartje[], p: Presentatie): Kaartje[] {
+  return kaartjes.filter(k => p.fasen[k.p.fase as SchermFase] && !isAfgehandeld(k.p))
+}
+
+/** De stand van een project in woorden: een kleur staat er nooit alleen. */
+export function standTekst(t: Record<Licht, number>): { licht: Licht, tekst: string } {
+  if (t.telaat) return { licht: 'telaat', tekst: `${t.telaat} te laat` }
+  if (t.letop) return { licht: 'letop', tekst: `${t.letop} let op` }
+  return { licht: 'klaar', tekst: 'Op schema' }
+}
+
+export interface BordRij { k: Kaartje, mijlpaal: Mijlpaal | null, stand: { licht: Licht, tekst: string } }
+
+/** Het vertrekbord: op datum van de mijlpaal van de fase (wat voorbij is bovenaan); zonder datum onderaan, op naam. */
+export function bordRijen(kaartjes: Kaartje[], nu: Date): BordRij[] {
+  return kaartjes
+    .map(k => ({ k, mijlpaal: volgendeMijlpaal(k.p, nu), stand: standTekst(k.t) }))
+    .sort((a, b) => Number(!a.mijlpaal) - Number(!b.mijlpaal)
+      || (a.mijlpaal?.datum.getTime() ?? 0) - (b.mijlpaal?.datum.getTime() ?? 0)
+      || a.k.p.naam.localeCompare(b.k.p.naam, 'nl'))
+}
+
+export interface SchermMijlpaal { naam: string, project: string, datum: Date, dagen: number }
+
+/** De mijlpalen van de getoonde projecten van vandaag tot en met zoveel dagen vooruit, de eerste bovenaan. */
+export function komendeMijlpalen(kaartjes: Kaartje[], nu: Date, vooruit = 35): SchermMijlpaal[] {
+  return bordRijen(kaartjes, nu)
+    .filter(r => r.mijlpaal && r.mijlpaal.dagen >= 0 && r.mijlpaal.dagen <= vooruit)
+    .map(r => ({ naam: r.mijlpaal!.naam, project: r.k.p.naam, datum: r.mijlpaal!.datum, dagen: r.mijlpaal!.dagen }))
+}
+
+// ---------- Tijden ----------
+
+/** Milliseconden tot de eerstvolgende keer dat het zo laat is (04:00): dan laadt het scherm zichzelf opnieuw. */
+export function msTotHerladen(nu: Date, uur = 4): number {
+  const straks = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate(), uur)
+  if (straks.getTime() <= nu.getTime()) straks.setDate(straks.getDate() + 1)
+  return straks.getTime() - nu.getTime()
+}
+
+/** Wanneer de volgende verversing is (ms): na het ingestelde aantal minuten, of na een minuut als het ophalen mislukte. */
+export const volgendePoging = (gelukt: boolean, ververs: number): number => (gelukt ? ververs * 60_000 : 60_000)

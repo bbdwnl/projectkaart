@@ -2,7 +2,7 @@
 import type { Actie, Fase, Project, Taak, Uitzondering } from '~/lib/types'
 import { FASEN, faseInfo, faseKleur, MENSEN, ROLLEN } from '~/lib/fasen'
 import { maakSlug } from '~/lib/leads'
-import { isAfgehandeld, kaartjesVan, KOLOMMEN, namenVan, pastPersoon, pastWie, personen, SORTEERDATUM, sorteerKaartjes, SORTERINGEN, vindt, type Kaartje } from '~/lib/overzicht'
+import { isAfgehandeld, kaartjesVan, KOLOMMEN, namenVan, overzichtZin, pastPersoon, pastWie, personen, SORTEERDATUM, sorteerKaartjes, SORTERINGEN, vindt, type Kaartje } from '~/lib/overzicht'
 import { vandaag } from '~/lib/datum'
 import { signalen, SOORTEN } from '~/lib/signalen'
 import { actiepunten, type Actiepunt } from '~/lib/actiepunten'
@@ -102,10 +102,7 @@ const kolommen = computed(() => {
     }
   })
 })
-const zin = computed(() => {
-  const laat = lopend.value.filter(k => k.t.telaat).length
-  return `${lopend.value.length} lopende projecten. ${laat ? `${laat} ${laat === 1 ? 'heeft' : 'hebben'} taken die te laat zijn.` : 'Niets te laat.'}`
-})
+const zin = computed(() => overzichtZin(lopend.value))
 
 // Nieuw project: begint als lead; een lopend project zet je meteen in zijn fase. De rest vul je op de kaart in.
 const nieuwOpen = ref(false)

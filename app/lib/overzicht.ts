@@ -31,6 +31,12 @@ export function kaartjesVan(projecten: Project[], taken: Taak[], catalogus: Uitz
     .map(({ dagen: _, ...k }) => k)
 }
 
+/** De zin boven het overzicht: hoeveel projecten er lopen en hoeveel daarvan taken te laat hebben. */
+export function overzichtZin(kaartjes: Kaartje[]): string {
+  const laat = kaartjes.filter(k => k.t.telaat).length
+  return `${kaartjes.length} lopende projecten. ${laat ? `${laat} ${laat === 1 ? 'heeft' : 'hebben'} taken die te laat zijn.` : 'Niets te laat.'}`
+}
+
 /** Nazorg die helemaal klaar is. Alleen in nazorg: gaat een project terug, dan telt het weer gewoon mee. */
 export const isAfgehandeld = (p: Pick<Project, 'fase' | 'afgehandeld'>) => p.fase === 'nazorg' && p.afgehandeld
 
