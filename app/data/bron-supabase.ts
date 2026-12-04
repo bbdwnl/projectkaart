@@ -1,7 +1,7 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 import type { Bron, InstellingRij, Luister, NieuwControlepunt, NieuweUitzondering } from './bron'
 import { BronFout } from './bron'
-import type { Actie, Adres, ProjectDiscipline, Controlepunt, Deellink, Dossierfoto, Financien, Leverancier, LogRegel, Opmerking, Project, ProjectLeverancier, Taak, Tekening, Uitzondering } from '~/lib/types'
+import type { Actie, Adres, ProjectDiscipline, Controlepunt, Deellink, Dossierfoto, Feedback, Financien, Leverancier, LogRegel, Opmerking, Project, ProjectLeverancier, Taak, Tekening, Uitzondering } from '~/lib/types'
 import { fotoPad } from '~/lib/controle'
 import type { ExternAntwoord } from '~/lib/deellink'
 
@@ -228,6 +228,12 @@ export function maakSupabaseBron(sb: SupabaseClient): Bron {
       // Zonder select: alleen het MT mag feedback lezen, ook die van zichzelf.
       const res = await sb.from('feedback').insert(invoer)
       if (res.error) uitkomst(res, 'de feedback versturen')
+    },
+    async feedback() {
+      return uitkomst(await sb.from('feedback').select('*').order('op', { ascending: false }), 'de feedback laden') as Feedback[]
+    },
+    async zetFeedbackAfgehandeld(id, afgehandeld) {
+      return uitkomst(await sb.from('feedback').update({ afgehandeld }).eq('id', id).select().single(), 'opslaan') as Feedback
     },
 
     async acties(projectId) {

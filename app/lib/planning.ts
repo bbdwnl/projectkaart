@@ -87,6 +87,25 @@ export function planRegels(projecten: Project[], nu: Date): PlanRegel[] {
   })
 }
 
+/**
+ * Van wanneer tot wanneer een project loopt: van zijn eerste datum tot de oplevering. tot null: nog geen opleverdatum,
+ * dus het project loopt door (ook als alle bekende datums al voorbij zijn: het is nog niet opgeleverd). Zonder datums
+ * loopt het vanaf vandaag: het project is er, alleen de planning niet. In haalbaarheid telt de verwachting (prognose)
+ * en loopt het project vanaf vandaag; een verwachte oplevering die al voorbij is, telt niet. Een lead heeft geen
+ * looptijd (null). Het datumfilter van de presentatie gebruikt dit: een project staat erop als zijn looptijd de
+ * periode raakt.
+ */
+export function looptijd(p: Project, nu: Date): { van: Date, tot: Date | null } | null {
+  const laag = (Object.keys(LAAG_FASEN) as Laag[]).find(l => LAAG_FASEN[l].includes(p.fase))
+  if (!laag) return null
+  if (laag === 'prognose') {
+    const oplevering = naarDatum(p.prognose_oplevering)
+    return { van: nu, tot: oplevering && oplevering >= nu ? oplevering : null }
+  }
+  const eerste = punten(p, DATUMVELDEN).reduce<Date | null>((m, x) => (!m || x.datum < m ? x.datum : m), null)
+  return { van: eerste ?? nu, tot: naarDatum(p.datum_oplevering) }
+}
+
 export const begin = (r: PlanRegel) => r.segmenten.reduce((m, s) => Math.min(m, s.van.getTime()), Infinity)
 export const eind = (r: PlanRegel) => r.segmenten.reduce((m, s) => Math.max(m, s.tot.getTime()), -Infinity)
 

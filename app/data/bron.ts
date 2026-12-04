@@ -1,4 +1,4 @@
-import type { Actie, ActieWijziging, NieuweFeedback, Adres, Discipline, DisciplineWijziging, ProjectDiscipline, Controlepunt, ControlepuntWijziging, Deellink, Dossierfoto, Plek, Tekening, Fase, Financien, Leverancier, LeverancierWijziging, NieuweLeverancier, NieuwProject, ProjectLeverancier, LogRegel, Opmerking, Project, ProjectWijziging, Taak, TaakWijziging, Uitzondering, UitzonderingStatus } from '~/lib/types'
+import type { Actie, ActieWijziging, Feedback, NieuweFeedback, Adres, Discipline, DisciplineWijziging, ProjectDiscipline, Controlepunt, ControlepuntWijziging, Deellink, Dossierfoto, Plek, Tekening, Fase, Financien, Leverancier, LeverancierWijziging, NieuweLeverancier, NieuwProject, ProjectLeverancier, LogRegel, Opmerking, Project, ProjectWijziging, Taak, TaakWijziging, Uitzondering, UitzonderingStatus } from '~/lib/types'
 import type { ExternAntwoord } from '~/lib/deellink'
 
 /** Waar de gegevens vandaan komen: Supabase (bron-supabase.ts). De schermen praten alleen met deze interface. */
@@ -66,6 +66,10 @@ export interface Bron {
 
   /** Feedback uit de knop rechtsonder. Alleen het MT kan hem lezen, dus er komt niets terug. */
   stuurFeedback(invoer: NieuweFeedback): Promise<void>
+  /** Alle feedback, de nieuwste eerst. Alleen het MT krijgt iets terug (RLS). */
+  feedback(): Promise<Feedback[]>
+  /** Afgehandeld, of weer open. Alleen het MT. */
+  zetFeedbackAfgehandeld(id: string, afgehandeld: boolean): Promise<Feedback>
 
   /** De acties uit het overleg van één project, of van alle projecten; oudste eerst. */
   acties(projectId?: string): Promise<Actie[]>

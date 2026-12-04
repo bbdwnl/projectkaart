@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { leegProject } from '~/lib/leads'
-import { bezetting, planRegels, segmentenVan, tijdas } from '~/lib/planning'
+import { bezetting, looptijd, planRegels, segmentenVan, tijdas } from '~/lib/planning'
 import type { Project } from '~/lib/types'
 
 const nu = new Date(2026, 9, 14)
@@ -70,5 +70,31 @@ describe('planningsoverzicht', () => {
     expect(bezetting(r, as.maanden).find(m => m.maand.getFullYear() === 2027 && m.maand.getMonth() === 2)!.prognose).toBe(1)
     // Is de buddy ook de verantwoordelijke, dan geen tweede regel.
     expect(planRegels([project({ fase: 'haalbaarheid', am: 'Jeroen', buddy: 'Jeroen' })], nu)).toHaveLength(1)
+  })
+})
+
+describe('de looptijd van een project', () => {
+  it('loopt van de eerste harde datum tot de oplevering', () => {
+    const p = project({ fase: 'uitvoering', datum_casco: '2026-05-01', datum_inkoop: '2027-01-18', datum_oplevering: '2027-07-30' })
+    expect(looptijd(p, nu)).toEqual({ van: new Date(2026, 4, 1), tot: new Date(2027, 6, 30) })
+  })
+  it('loopt door zolang er geen opleverdatum is: het project is nog niet opgeleverd', () => {
+    // ook als alle bekende datums al voorbij zijn (afbouw gestart, nog geen opleverdatum)
+    expect(looptijd(project({ fase: 'uitvoering', datum_inkoop: '2026-03-01', datum_afbouw: '2026-06-01' }), nu)).toEqual({ van: new Date(2026, 2, 1), tot: null })
+    expect(looptijd(project({ fase: 'ontwikkeling', datum_inkoop: '2027-01-18' }), nu)).toEqual({ van: new Date(2027, 0, 18), tot: null })
+  })
+  it('loopt zonder datums vanaf vandaag: het project is er, alleen de planning niet', () => {
+    expect(looptijd(project({ fase: 'ontwikkeling' }), nu)).toEqual({ van: nu, tot: null })
+    expect(looptijd(project({ fase: 'haalbaarheid' }), nu)).toEqual({ van: nu, tot: null })
+  })
+  it('is met alleen een opleverdatum die ene dag', () => {
+    expect(looptijd(project({ fase: 'nazorg', datum_oplevering: '2026-09-01' }), nu)).toEqual({ van: new Date(2026, 8, 1), tot: new Date(2026, 8, 1) })
+  })
+  it('loopt in haalbaarheid van vandaag tot de verwachte oplevering; een verwachting die al voorbij is telt niet', () => {
+    expect(looptijd(project({ fase: 'haalbaarheid', prognose_casco: '2027-02-01', prognose_oplevering: '2027-11-01' }), nu)).toEqual({ van: nu, tot: new Date(2027, 10, 1) })
+    expect(looptijd(project({ fase: 'haalbaarheid', prognose_oplevering: '2026-01-01' }), nu)).toEqual({ van: nu, tot: null })
+  })
+  it('kent leads geen looptijd toe', () => {
+    expect(looptijd(project({ fase: 'lead', datum_oplevering: '2027-07-30' }), nu)).toBeNull()
   })
 })

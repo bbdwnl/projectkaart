@@ -4,8 +4,8 @@ import { maakDemoGegevens } from './voorbeeldgegevens'
 import { isAfgehandeld, kaartjesVan, KOLOMMEN, overzichtZin } from '~/lib/overzicht'
 import { naarIso, plusDagen } from '~/lib/datum'
 import {
-  BORD_MIN_BREED, bordMetMeer, bordRijen, bordRijHoogte, komendeMijlpalen, leesPresentatie, metVoorinstelling, msTotHerladen, pasBord, pasKolommen, PRESENTATIE_STANDAARD, schermKaartjes,
-  standTekst, TOP_KEUZES, topPerFase, volgendePoging, VOORINSTELLINGEN, voorinstellingVan,
+  BORD_MIN_BREED, bordMetMeer, bordRijen, bordRijHoogte, inPeriode, komendeMijlpalen, leesPresentatie, metVoorinstelling, msTotHerladen, pasBord, pasKolommen, PRESENTATIE_STANDAARD, schermKaartjes,
+  periodeVan, schermZin, standTekst, TOP_KEUZES, topPerFase, volgendePoging, VOORINSTELLINGEN, voorinstellingVan,
 } from '~/lib/presentatie'
 
 describe('presentatie: instellingen', () => {
@@ -43,6 +43,13 @@ describe('presentatie: instellingen', () => {
     expect(leesPresentatie({ top: 7 }).top).toBe(15) // geen keuze: de standaard
     expect(leesPresentatie({ weergave: 'vertrekbord' }).top).toBe(15) // een cookie van vóór deze instelling
     expect(metVoorinstelling({ ...PRESENTATIE_STANDAARD, top: 5 }, 'creatief').top).toBe(5) // hoort niet bij een voorinstelling
+  })
+  it('kent een periode: alles, vooruit vanaf vandaag of eigen datums; een kapotte datum telt niet', () => {
+    expect(PRESENTATIE_STANDAARD).toMatchObject({ periode: 'alles', van: '', tot: '' })
+    expect(leesPresentatie({ periode: '90' }).periode).toBe('90')
+    expect(leesPresentatie({ periode: 'eigen', van: '2027-01-01', tot: '2027-03-31' })).toMatchObject({ periode: 'eigen', van: '2027-01-01', tot: '2027-03-31' })
+    expect(leesPresentatie({ periode: 'volgend jaar', van: '01-01-2027', tot: '2027-02-31' })).toMatchObject({ periode: 'alles', van: '', tot: '' })
+    expect(metVoorinstelling({ ...PRESENTATIE_STANDAARD, periode: '30' as const }, 'creatief').periode).toBe('30') // hoort niet bij een voorinstelling
   })
   it('laat klok, verversen en fasen staan bij een voorinstelling', () => {
     const eigen = { ...PRESENTATIE_STANDAARD, klok: false, ververs: 60 as const, fasen: { ...PRESENTATIE_STANDAARD.fasen, nazorg: false } }
@@ -124,6 +131,63 @@ describe('presentatie: het vertrekbord passend op het scherm', () => {
   })
   it('heeft met details meer breedte nodig dan zonder', () => {
     expect(BORD_MIN_BREED.details).toBeGreaterThan(BORD_MIN_BREED.basis)
+  })
+})
+
+describe('presentatie: de periode', () => {
+  const nu = new Date(2026, 11, 4)
+  const met = (extra: object) => ({ ...PRESENTATIE_STANDAARD, ...extra })
+  it('is er niet bij "alles", en ook niet bij een eigen periode zonder datums', () => {
+    expect(periodeVan(PRESENTATIE_STANDAARD, nu)).toBeNull()
+    expect(periodeVan(met({ periode: 'eigen' }), nu)).toBeNull()
+  })
+  it('loopt vooruit vanaf vandaag: 30 of 90 dagen, een half jaar of een jaar', () => {
+    expect(periodeVan(met({ periode: '30' }), nu)).toEqual({ van: nu, tot: new Date(2027, 0, 3), tekst: 'in de komende 30 dagen' })
+    expect(periodeVan(met({ periode: '90' }), nu)!.tot).toEqual(new Date(2027, 2, 4))
+    expect(periodeVan(met({ periode: '182' }), nu)!.tekst).toBe('in het komende half jaar')
+    expect(periodeVan(met({ periode: '365' }), nu)).toMatchObject({ tot: new Date(2027, 11, 4), tekst: 'in het komende jaar' })
+    // de eigen datums tellen dan niet mee
+    expect(periodeVan(met({ periode: '30', van: '2030-01-01' }), nu)!.van).toEqual(nu)
+  })
+  it('neemt bij een eigen periode de datums over, ook als er maar één is of ze omgekeerd staan', () => {
+    expect(periodeVan(met({ periode: 'eigen', van: '2027-01-01', tot: '2027-03-31' }), nu)).toEqual({ van: new Date(2027, 0, 1), tot: new Date(2027, 2, 31), tekst: 'van 01-01-2027 tot en met 31-03-2027' })
+    expect(periodeVan(met({ periode: 'eigen', van: '2027-01-01' }), nu)).toEqual({ van: new Date(2027, 0, 1), tot: null, tekst: 'vanaf 01-01-2027' })
+    expect(periodeVan(met({ periode: 'eigen', tot: '2027-03-31' }), nu)).toEqual({ van: null, tot: new Date(2027, 2, 31), tekst: 'tot en met 31-03-2027' })
+    expect(periodeVan(met({ periode: 'eigen', van: '2027-03-31', tot: '2027-01-01' }), nu)).toMatchObject({ van: new Date(2027, 0, 1), tot: new Date(2027, 2, 31) })
+  })
+
+  const basis = kaartjesVan(maakDemoGegevens(new Date(2026, 9, 12), projecten).projecten.filter(p => p.fase === 'uitvoering').slice(0, 1), [], [], nu)[0]!
+  const kaartje = (naam: string, datums: object) => ({ ...basis, p: { ...basis.p, naam, datum_casco: null, datum_voorbereiding: null, datum_inkoop: null, datum_afbouw: null, datum_oplevering: null, ...datums } })
+  const lijst = [
+    kaartje('Loopt nu', { datum_inkoop: '2026-06-01', datum_oplevering: '2027-06-01' }),
+    kaartje('Al opgeleverd', { datum_inkoop: '2026-01-01', datum_oplevering: '2026-11-30' }),
+    kaartje('Begint later', { datum_inkoop: '2027-09-01', datum_oplevering: '2028-03-01' }),
+    kaartje('Begint op de laatste dag', { datum_inkoop: '2027-01-03', datum_oplevering: '2027-12-01' }),
+    kaartje('Zonder datums', {}),
+    kaartje('Afbouw zonder opleverdatum', { datum_inkoop: '2026-01-01', datum_afbouw: '2026-03-01' }),
+  ]
+  const namen = (p: object) => inPeriode(lijst, periodeVan(met(p), nu), nu).map(k => k.p.naam)
+  it('houdt de projecten over die in de periode lopen: van hun eerste datum tot de oplevering', () => {
+    // t/m 03-01-2027; de randen tellen mee. Wat nog niet is opgeleverd, loopt door.
+    expect(namen({ periode: '30' })).toEqual(['Loopt nu', 'Begint op de laatste dag', 'Zonder datums', 'Afbouw zonder opleverdatum'])
+    expect(namen({ periode: '365' })).toEqual(['Loopt nu', 'Begint later', 'Begint op de laatste dag', 'Zonder datums', 'Afbouw zonder opleverdatum'])
+    expect(namen({ periode: 'eigen', van: '2027-07-01' })).toEqual(['Begint later', 'Begint op de laatste dag', 'Zonder datums', 'Afbouw zonder opleverdatum'])
+  })
+  it('laat bij een periode in het verleden zien wat toen liep', () => {
+    expect(namen({ periode: 'eigen', van: '2026-11-01', tot: '2026-11-30' })).toEqual(['Loopt nu', 'Al opgeleverd', 'Afbouw zonder opleverdatum'])
+    expect(namen({ periode: 'eigen', tot: '2026-05-31' })).toEqual(['Al opgeleverd', 'Afbouw zonder opleverdatum'])
+  })
+  it('laat zonder periode alles staan', () => {
+    expect(namen({})).toEqual(lijst.map(k => k.p.naam))
+    expect(inPeriode([], periodeVan(met({ periode: '30' }), nu), nu)).toEqual([])
+  })
+  it('zegt in de zin bovenaan hoeveel projecten in de periode lopen', () => {
+    const p = periodeVan(met({ periode: '90' }), nu)
+    const getoond = inPeriode(lijst, p, nu)
+    const laat = getoond.filter(k => k.t.telaat).length
+    expect(schermZin(getoond, lijst.length, p)).toBe(`${getoond.length} van 6 projecten lopen in de komende 90 dagen. ${laat ? `${laat} ${laat === 1 ? 'heeft' : 'hebben'} taken die te laat zijn.` : 'Niets te laat.'}`)
+    expect(schermZin([getoond[0]!], 6, p)).toMatch(/^1 van 6 projecten loopt in de komende 90 dagen\. /)
+    expect(schermZin(lijst, lijst.length, null)).toBe(overzichtZin(lijst)) // zonder periode: de gewone zin
   })
 })
 

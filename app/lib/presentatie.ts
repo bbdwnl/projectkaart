@@ -2,11 +2,12 @@
 // nodig heeft: de instellingen en de voorinstellingen, het passend maken op het scherm, en wat er getoond wordt.
 // Ontwerp: docs/superpowers/specs/2026-12-04-presentatiemodus-design.md
 import type { Licht } from './types'
-import { isAfgehandeld, type Kaartje } from './overzicht'
+import { isAfgehandeld, overzichtZin, type Kaartje } from './overzicht'
 import { volgendeMijlpaal, type Mijlpaal } from './stoplicht'
 import { samenvoegen } from './weergave'
 import { DATUMVELDEN } from './fasen'
-import { dagenTussen, naarDatum } from './datum'
+import { dagenTussen, fmt, naarDatum, naarIso, plusDagen } from './datum'
+import { looptijd } from './planning'
 
 /** De fasen op het scherm: de kolommen van Projecten. Leads staan er niet op. */
 export type SchermFase = 'haalbaarheid' | 'ontwikkeling' | 'uitvoering' | 'nazorg'
@@ -17,6 +18,8 @@ export const VERVERS_KEUZES = [15, 30, 60] as const
 const WEERGAVEN = ['kolommen', 'vertrekbord'] as const
 /** Hoeveel projecten er per fase hooguit op het scherm staan; 0 = alles. */
 export const TOP_KEUZES = [5, 10, 15, 20, 0] as const
+/** Welke projecten op het scherm staan: alles, wat in de komende zoveel dagen loopt, of in een eigen periode. */
+export const PERIODE_KEUZES = ['alles', '30', '90', '182', '365', 'eigen'] as const
 
 /** Wat het scherm toont. Per apparaat bewaard in een cookie. */
 export interface Presentatie {
@@ -30,6 +33,11 @@ export interface Presentatie {
   ververs: typeof VERVERS_KEUZES[number]
   /** Per fase de zoveel dringendste; wat daarbuiten valt staat als "en nog 3 meer". 0 = alles. */
   top: typeof TOP_KEUZES[number]
+  /** Alleen de projecten die in deze periode lopen (periodeVan en inPeriode). */
+  periode: typeof PERIODE_KEUZES[number]
+  /** Bij de eigen periode: 'JJJJ-MM-DD', of leeg voor een open begin of einde. */
+  van: string
+  tot: string
   fasen: Record<SchermFase, boolean>
 }
 
@@ -41,13 +49,16 @@ export const PRESENTATIE_STANDAARD: Presentatie = {
   klok: true,
   ververs: 30,
   top: 15,
+  periode: 'alles',
+  van: '',
+  tot: '',
   fasen: { haalbaarheid: true, ontwikkeling: true, uitvoering: true, nazorg: true },
 }
 
 export type VoorinstellingId = 'basis' | 'extra' | 'creatief'
 type Gezet = Pick<Presentatie, 'weergave' | 'details' | 'zijbalk' | 'donker'>
 
-/** Een voorinstelling zet weergave, details, zijbalk en donker in één keer. Klok, verversen, top en fasen blijven staan. */
+/** Een voorinstelling zet weergave, details, zijbalk en donker in één keer. Klok, verversen, top, periode en fasen blijven staan. */
 export const VOORINSTELLINGEN: { id: VoorinstellingId, naam: string, uitleg: string, zet: Gezet }[] = [
   { id: 'basis', naam: 'Basis', uitleg: 'De vier fasen met de projecten als tegels.', zet: { weergave: 'kolommen', details: false, zijbalk: false, donker: false } },
   { id: 'extra', naam: 'Extra info', uitleg: 'Meer per project, en rechts de mijlpalen, aandachtspunten en acties te laat.', zet: { weergave: 'kolommen', details: true, zijbalk: true, donker: false } },
@@ -55,6 +66,9 @@ export const VOORINSTELLINGEN: { id: VoorinstellingId, naam: string, uitleg: str
 ]
 
 const kopie = <T>(o: T): T => JSON.parse(JSON.stringify(o))
+
+/** Een datum zoals een datumveld hem geeft, en een dag die bestaat (dus niet 31 februari). */
+const echteDatum = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && naarIso(naarDatum(s)!) === s
 
 export function leesPresentatie(bewaard: unknown): Presentatie {
   const p = kopie(PRESENTATIE_STANDAARD)
@@ -66,6 +80,9 @@ export function leesPresentatie(bewaard: unknown): Presentatie {
   if (!WEERGAVEN.includes(p.weergave)) p.weergave = PRESENTATIE_STANDAARD.weergave
   if (!VERVERS_KEUZES.includes(p.ververs)) p.ververs = PRESENTATIE_STANDAARD.ververs
   if (!TOP_KEUZES.includes(p.top)) p.top = PRESENTATIE_STANDAARD.top
+  if (!PERIODE_KEUZES.includes(p.periode)) p.periode = PRESENTATIE_STANDAARD.periode
+  if (!echteDatum(p.van)) p.van = ''
+  if (!echteDatum(p.tot)) p.tot = ''
   // Een scherm zonder fasen is leeg: dan liever alles.
   if (!SCHERM_FASEN.some(f => p.fasen[f])) p.fasen = kopie(PRESENTATIE_STANDAARD.fasen)
   return p
@@ -211,6 +228,50 @@ export function bordRijHoogte(i: BordIndeling, hoogte: number, m: BordMaten): nu
 }
 
 // ---------- Wat er op het scherm staat ----------
+
+/** De periode van het datumfilter. van of tot null: open aan die kant. tekst: voor de zin bovenaan het scherm. */
+export interface Periode { van: Date | null, tot: Date | null, tekst: string }
+
+const VOORUIT: Record<'30' | '90' | '182' | '365', string> = {
+  30: 'in de komende 30 dagen', 90: 'in de komende 90 dagen', 182: 'in het komende half jaar', 365: 'in het komende jaar',
+}
+
+/**
+ * De periode uit de instellingen, of null als alles op het scherm staat. Vooruit vanaf vandaag schuift elke dag mee
+ * (het scherm staat weken aan); de eigen periode staat vast, mag aan één kant open zijn, en zonder datums is er geen.
+ */
+export function periodeVan(p: Presentatie, nu: Date): Periode | null {
+  if (p.periode === 'alles') return null
+  if (p.periode !== 'eigen') return { van: nu, tot: plusDagen(nu, Number(p.periode)), tekst: VOORUIT[p.periode] }
+  let van = naarDatum(p.van)
+  let tot = naarDatum(p.tot)
+  if (!van && !tot) return null
+  if (van && tot && van > tot) [van, tot] = [tot, van]
+  const tekst = van && tot ? `van ${fmt(van)} tot en met ${fmt(tot)}` : van ? `vanaf ${fmt(van)}` : `tot en met ${fmt(tot)}`
+  return { van, tot, tekst }
+}
+
+/**
+ * De projecten die in de periode lopen: hun looptijd (van de eerste datum tot de oplevering, lib/planning.ts) raakt de
+ * periode; de randen tellen mee. Wat nog niet is opgeleverd, loopt door. Zo valt weg wat al is opgeleverd vóór de
+ * periode, en wat pas na de periode begint.
+ */
+export function inPeriode(kaartjes: Kaartje[], periode: Periode | null, nu: Date): Kaartje[] {
+  if (!periode) return kaartjes
+  const van = periode.van?.getTime() ?? -Infinity
+  const tot = periode.tot?.getTime() ?? Infinity
+  return kaartjes.filter((k) => {
+    const l = looptijd(k.p, nu)
+    return !!l && l.van.getTime() <= tot && (l.tot?.getTime() ?? Infinity) >= van
+  })
+}
+
+/** De zin bovenaan: zonder periode die van het overzicht; met een periode ook hoeveel van de projecten erin lopen. */
+export function schermZin(getoond: Kaartje[], totaal: number, periode: Periode | null): string {
+  if (!periode) return overzichtZin(getoond)
+  const laat = getoond.filter(k => k.t.telaat).length
+  return `${getoond.length} van ${totaal} projecten ${getoond.length === 1 ? 'loopt' : 'lopen'} ${periode.tekst}. ${laat ? `${laat} ${laat === 1 ? 'heeft' : 'hebben'} taken die te laat zijn.` : 'Niets te laat.'}`
+}
 
 /** De projecten van de fasen die aan staan, zonder afgehandelde nazorg. De volgorde (het dringendste eerst) blijft. */
 export function schermKaartjes(kaartjes: Kaartje[], p: Presentatie): Kaartje[] {

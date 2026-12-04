@@ -143,8 +143,8 @@ die een collega al heeft; daarna wijzigt alleen een beheerder hem (stap 5), zoda
    - Zet het adres hierboven als startpagina van de browser, en de browser op volledig scherm (F11, of de knop in de
      presentatie). Vanuit de app start je hem met de knop **Presentatie** rechtsboven op Projecten.
    - Beweeg de muis voor de bediening: de voorinstellingen **Basis**, **Extra info** en **Creatief**, en onder
-     *Instellingen* de rest (donker, klok, hoe vaak verversen, welke fasen, en hoeveel projecten per fase: standaard de
-     15 dringendste, de rest staat als "en nog 3 meer"). De keuzes blijven op dat apparaat bewaard.
+     *Instellingen* de rest (donker, klok, hoe vaak verversen, welke fasen, hoeveel projecten per fase: standaard de
+     15 dringendste, de rest staat als "en nog 3 meer"; en de periode: alleen de projecten die dan lopen). De keuzes blijven op dat apparaat bewaard.
 
    Zolang de presentatie open staat, ververst hij zichzelf (standaard elk half uur) en verlengt hij daarbij de inlog;
    's nachts om 04:00 laadt hij opnieuw, zodat hij een nieuwe versie van de app meekrijgt (alleen als de server op dat

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { Actie, Project, Taak, Uitzondering } from '~/lib/types'
-import { kaartjesVan, KOLOMMEN, overzichtZin } from '~/lib/overzicht'
+import { kaartjesVan, KOLOMMEN } from '~/lib/overzicht'
 import { vandaag } from '~/lib/datum'
 import { maakVerversing } from '~/lib/verversing'
-import { BORD_MATEN, BORD_MIN_BREED, bordMetMeer, bordRijen, bordRijHoogte, komendeMijlpalen, KOLOM_MATEN, MEER_HOOG, msTotHerladen, pasKolommen, SCHERM_FASEN, schermKaartjes, topPerFase } from '~/lib/presentatie'
+import { BORD_MATEN, BORD_MIN_BREED, bordMetMeer, bordRijen, bordRijHoogte, inPeriode, komendeMijlpalen, KOLOM_MATEN, MEER_HOOG, msTotHerladen, pasKolommen, periodeVan, SCHERM_FASEN, schermKaartjes, schermZin, topPerFase } from '~/lib/presentatie'
 import { signalen } from '~/lib/signalen'
 import { actiepunten } from '~/lib/actiepunten'
 
@@ -64,10 +64,14 @@ const verversing = maakVerversing({
 })
 watch(() => instellingen.value.ververs, () => verversing.opnieuw())
 
-const kaartjes = computed(() => schermKaartjes(
+/** Alle projecten van de fasen die aan staan (zonder afgehandelde nazorg). */
+const alle = computed(() => schermKaartjes(
   kaartjesVan(projecten.value.filter(p => KOLOMMEN.includes(p.fase)), taken.value, catalogus.value, nu.value), instellingen.value,
 ))
-const zin = computed(() => overzichtZin(kaartjes.value))
+/** Het datumfilter: alleen de projecten die in de periode lopen. Zonder periode alles. */
+const periode = computed(() => periodeVan(instellingen.value, nu.value))
+const kaartjes = computed(() => inPeriode(alle.value, periode.value, nu.value))
+const zin = computed(() => schermZin(kaartjes.value, alle.value.length, periode.value))
 /** Wat er van elke fase op het scherm staat: de dringendste (de top uit de instellingen); de rest als "en nog 3 meer". */
 const opScherm = computed(() => topPerFase(kaartjes.value, instellingen.value.top))
 const tijd = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`

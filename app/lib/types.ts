@@ -283,6 +283,13 @@ export interface NieuweFeedback {
   scherm_hoogte: number
   browser: string
 }
+/** Feedback zoals het MT hem leest onder Instellingen: met wie hem stuurde, wanneer, en of hij is afgehandeld. */
+export interface Feedback extends NieuweFeedback {
+  id: string
+  afgehandeld: boolean
+  door: string | null
+  op: string
+}
 
 /** Een actie uit het overleg. Wie hem maakte en wie hem gereed meldde, vult de database in. */
 export interface Actie {

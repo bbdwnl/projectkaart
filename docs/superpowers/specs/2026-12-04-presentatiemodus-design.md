@@ -66,6 +66,7 @@ De instellingen staan per apparaat in een cookie (`projectkaart_presentatie`, ee
 | Klok | aan · uit | aan |
 | Verversen | elke 15 · 30 · 60 minuten | 30 |
 | Top per fase (toegevoegd 04-12, na oplevering) | 5 · 10 · 15 · 20 · alles: per fase de zoveel dringendste; de rest staat als "en nog 3 meer" | 15 |
+| Periode (toegevoegd 04-12, na oplevering) | alles · komende 30 dagen · 90 dagen · half jaar · jaar · eigen periode (van, tot en met): alleen de projecten die dan lopen, van hun eerste datum tot de oplevering | alles |
 | Fasen | Haalbaarheid, Ontwikkeling, Uitvoering, Nazorg (elk aan of uit) | alle vier |
 
 Een voorinstelling zet de eerste vier in één keer:

@@ -16,6 +16,10 @@ const SCHAKELAARS = [
   { id: 'donker', naam: 'Donker', uitleg: 'Lichte letters op een donkere ondergrond' },
   { id: 'klok', naam: 'Klok', uitleg: 'De tijd en de datum rechtsboven' },
 ] as const
+const PERIODEN = [
+  { id: 'alles', naam: 'Alles' }, { id: '30', naam: 'Komende 30 dagen' }, { id: '90', naam: 'Komende 90 dagen' },
+  { id: '182', naam: 'Komend half jaar' }, { id: '365', naam: 'Komend jaar' }, { id: 'eigen', naam: 'Eigen periode' },
+] as const
 /** De laatste fase die aan staat kan niet uit: een scherm zonder fasen is leeg. */
 const enigeFase = (f: SchermFase) => instellingen.value.fasen[f] && SCHERM_FASEN.filter(x => instellingen.value.fasen[x]).length === 1
 </script>
@@ -54,6 +58,16 @@ const enigeFase = (f: SchermFase) => instellingen.value.fasen[f] && SCHERM_FASEN
         <div class="pr-keuze" role="group" aria-label="Top per fase">
           <button v-for="t in TOP_KEUZES" :key="t" type="button" :aria-pressed="instellingen.top === t" @click="instellingen.top = t">{{ t || 'Alles' }}</button>
         </div>
+      </div>
+      <div class="pr-rij">
+        <span class="pr-naam">Periode<small>Alleen projecten die dan lopen: van hun eerste datum tot de oplevering</small></span>
+        <select v-model="instellingen.periode" class="pr-veld" aria-label="Periode">
+          <option v-for="p in PERIODEN" :key="p.id" :value="p.id">{{ p.naam }}</option>
+        </select>
+      </div>
+      <div v-if="instellingen.periode === 'eigen'" class="pr-rij pr-datums">
+        <label>Van<input v-model="instellingen.van" type="date" class="pr-veld" :max="instellingen.tot || undefined"></label>
+        <label>Tot en met<input v-model="instellingen.tot" type="date" class="pr-veld" :min="instellingen.van || undefined"></label>
       </div>
       <div class="pr-rij pr-fasen">
         <span class="pr-naam">Fasen</span>

@@ -1348,6 +1348,20 @@ fieldset.kaal:disabled .inst-nieuw,fieldset.kaal:disabled .inst-knopjes button,f
 .koppelen-kaart ul{padding-left:20px;display:grid;gap:4px}
 .koppelen-knoppen{display:flex;align-items:center;gap:14px;margin-top:8px}
 
+/* ---------- feedback onder Instellingen (beslissing 54) ---------- */
+.fb-lijst{list-style:none;margin:0;padding:0;position:relative;border-top:var(--lijn-dun)}
+.fb-lijst li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:start;padding:14px 0;border-bottom:var(--lijn-dun)}
+.fb-inhoud{display:grid;gap:3px;min-width:0}
+.fb-tekst{margin:0 0 3px;font-size:15.5px;line-height:22px;font-weight:500;white-space:pre-line;overflow-wrap:anywhere}
+.fb-lijst li.afgehandeld .fb-tekst{color:var(--stil)}
+.fb-inhoud small{font-size:13px;line-height:19px;color:var(--stil);overflow-wrap:anywhere}
+.fb-inhoud small a{font-weight:700;color:var(--zwart);text-underline-offset:3px}
+.fb-plek{display:flex;align-items:baseline;gap:6px}
+.fb-plek .feedback-stip{flex:none;align-self:center}
+.fb-acties{display:flex;align-items:center;min-height:30px}
+.fb-acties .link{font-size:14px}
+@media (max-width:760px){.fb-lijst li{grid-template-columns:1fr}}
+
 /* ---------- invoervelden op een aanraakscherm (beslissing 51) ----------
    iPhone en iPad zoomen in zodra je in een veld tikt waarvan de letter kleiner is dan 16px, en zoomen daarna niet
    vanzelf terug. Op een aanraakscherm is elk veld daarom minstens 16px. Met !important, omdat de thema's en onderdelen
@@ -1436,6 +1450,12 @@ fieldset.kaal:disabled .inst-nieuw,fieldset.kaal:disabled .inst-knopjes button,f
 .pr-vinkjes label{display:flex;align-items:center;gap:.5em;cursor:pointer}
 .pr-vinkjes input{width:1.15em;height:1.15em;margin:0;accent-color:#6fa287}
 .pr-uitleg{margin-top:.9em!important;font-size:.8em;line-height:1.4;opacity:.65}
+/* keuzelijst en datumvelden in het paneel (de periode) */
+.pr-veld{min-width:0;border:0;border-radius:.6em;background:rgba(255,255,255,.13);color:#fff;padding:.5em .7em;font:inherit;font-size:.9em;font-weight:700;color-scheme:dark;cursor:pointer}
+select.pr-veld{flex:none}
+.pr-datums{gap:.8em}
+.pr-datums label{display:grid;gap:.3em;flex:1;min-width:0;font-size:.8em;font-weight:500;opacity:.9}
+.pr-datums .pr-veld{width:100%;font-size:1.1em}
 /* de knop in de balk van de app (alleen op Projecten) */
 .presentatie-knop{color:var(--zwart)}
 
