@@ -135,6 +135,21 @@ Een inlog blijft geldig zolang je de app gebruikt; na 30 dagen zonder gebruik be
 vraagt de app je naam: die staat in het logboek en bij wat je aftekent. Je kiest hem één keer, en niet een naam
 die een collega al heeft; daarna wijzigt alleen een beheerder hem (stap 5), zodat niemand onder andermans naam aftekent.
 
+8. **Scherm op de afdeling (presentatiemodus).** `https://projectkaart.bbdw.nl/presentatie` toont het
+   projectenoverzicht zonder menu, passend op het scherm (beslissing 53). Inrichten, één keer op de computer achter het
+   scherm:
+   - Log in met `info@bbdw.nl`. Vraag de link aan op het scherm zelf en typ daar de code uit de mail; de mail lees je
+     op een ander apparaat. De eerste keer vraagt de app om een naam, bijvoorbeeld *Scherm*.
+   - Zet het adres hierboven als startpagina van de browser, en de browser op volledig scherm (F11, of de knop in de
+     presentatie). Vanuit de app start je hem met de knop **Presentatie** rechtsboven op Projecten.
+   - Beweeg de muis voor de bediening: de voorinstellingen **Basis**, **Extra info** en **Creatief**, en onder
+     *Instellingen* de rest (donker, klok, hoe vaak verversen, welke fasen). De keuzes blijven op dat apparaat bewaard.
+
+   Zolang de presentatie open staat, ververst hij zichzelf (standaard elk half uur) en verlengt hij daarbij de inlog;
+   's nachts om 04:00 laadt hij opnieuw, zodat hij een nieuwe versie van de app meekrijgt. Valt de verbinding weg, dan
+   blijft de laatste stand staan met een melding. **Let op:** het scherm is ingelogd als `info@bbdw.nl`; wie bij het
+   toetsenbord kan, heeft de hele app onder die naam. Zet het toetsenbord en de muis dus niet bij het scherm.
+
 ## Opbouw
 
 | Map | Wat |
