@@ -2,7 +2,7 @@
 import type { Actie, Project, Taak, Uitzondering } from '~/lib/types'
 import { kaartjesVan, KOLOMMEN, overzichtZin } from '~/lib/overzicht'
 import { vandaag } from '~/lib/datum'
-import { komendeMijlpalen, KOLOM_MATEN, msTotHerladen, pasKolommen, SCHERM_FASEN, schermKaartjes, volgendePoging } from '~/lib/presentatie'
+import { BORD_MATEN, BORD_MIN_BREED, bordRijen, bordRijHoogte, komendeMijlpalen, KOLOM_MATEN, msTotHerladen, pasBord, pasKolommen, SCHERM_FASEN, schermKaartjes, volgendePoging } from '~/lib/presentatie'
 import { signalen } from '~/lib/signalen'
 import { actiepunten } from '~/lib/actiepunten'
 
@@ -87,8 +87,12 @@ const kolomIndeling = computed(() => pasKolommen(
   fasenAan.value.map(f => kaartjes.value.filter(k => k.p.fase === f).length), podium.breedte, podium.hoogte,
   KOLOM_MATEN[instellingen.value.details ? 'details' : 'basis'],
 ))
+
+// ---------- Vertrekbord: de regels, hoe groot ze kunnen zijn en of er pagina's nodig zijn ----------
+const rijen = computed(() => bordRijen(kaartjes.value, nu.value))
+const bordIndeling = computed(() => pasBord(rijen.value.length, podium.breedte, podium.hoogte, BORD_MATEN, BORD_MIN_BREED[instellingen.value.details ? 'details' : 'basis']))
 watchEffect(() => {
-  if (instellingen.value.weergave === 'kolommen') schaal.value = kolomIndeling.value.schaal
+  schaal.value = instellingen.value.weergave === 'kolommen' ? kolomIndeling.value.schaal : bordIndeling.value.schaal
 })
 
 // ---------- Zijbalk: wat eraan komt en wat aandacht vraagt, van de projecten op het scherm ----------
@@ -168,6 +172,7 @@ onBeforeUnmount(() => {
       <div class="pr-inhoud" :class="{ 'met-zijbalk': instellingen.zijbalk }">
         <div ref="podiumEl" class="pr-podium" :style="{ fontSize: `${schaal * 16}px` }">
           <PresentatieKolommen v-if="instellingen.weergave === 'kolommen'" :kaartjes="kaartjes" :fasen="fasenAan" :indeling="kolomIndeling" :details="instellingen.details" :nu="nu" :tik="tik" />
+          <PresentatieBord v-else :rijen="rijen" :indeling="bordIndeling" :rij-hoogte="bordRijHoogte(bordIndeling, podium.hoogte, BORD_MATEN)" :details="instellingen.details" :tik="tik" />
         </div>
         <PresentatieZijbalk v-if="instellingen.zijbalk" :mijlpalen="mijlpalen" :signalen="aandachtspunten" :acties="actiesTeLaat" :nu="nu" />
       </div>

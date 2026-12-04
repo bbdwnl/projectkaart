@@ -1501,3 +1501,39 @@ fieldset.kaal:disabled .inst-nieuw,fieldset.kaal:disabled .inst-knopjes button,f
 .pr-soort[data-licht="telaat"]{background:var(--pr-telaat)}
 .pr-soort[data-licht="letop"]{background:var(--pr-letop)}
 .pr-blok-voet{min-height:1.5em;padding-top:.3em;border-top:1px solid var(--pr-lijn);font-size:.8em;font-weight:700;color:var(--pr-stil)}
+
+/* presentatie, weergave Vertrekbord. De hoogten zijn de maten van BORD_MATEN (lib/presentatie.ts) gedeeld door 16:
+   een regel 52 (3em plus 0,25em eronder; de pagina maakt hem hoger als er ruimte over is), de kop 40, tussen twee
+   panelen 20. De vaste kolommen samen met de kleinste breedte voor de naam van het project (15em, met details 16em),
+   de tussenruimte en de rand zijn BORD_MIN_BREED: 698 en 866. Donker is de bedoelde stand; licht klopt ook. */
+.presentatie{--pr-plaat:#ffffff;--pr-plaat-2:#f6f7f3;--pr-plaat-rand:#111111}
+.presentatie[data-donker="true"]{--pr-plaat:#1c2125;--pr-plaat-2:#15191c;--pr-plaat-rand:transparent}
+.pr-bord{display:grid;grid-template-columns:repeat(var(--pr-panelen,1),minmax(0,1fr));column-gap:1.25em;align-content:start;height:100%}
+.pr-paneel-bord{display:grid;align-content:start;min-width:0;perspective:70em}
+.pr-bord-kop,.pr-bord-rij{display:grid;grid-template-columns:7.5em minmax(0,1fr) 9.5em 7em;column-gap:1em;align-items:center;padding:0 .8em}
+.pr-bord.details .pr-bord-kop,.pr-bord.details .pr-bord-rij{grid-template-columns:7.5em minmax(0,1fr) 10.5em 7.5em 7em}
+.pr-bord-kop{height:2.5em;color:var(--pr-stil)}
+.pr-bord-kop>span{font-size:.68em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.pr-bord-stand{display:flex;justify-content:space-between;gap:1em}
+.pr-pagina{color:var(--pr-inkt);font-variant-numeric:tabular-nums;letter-spacing:.06em}
+/* Een regel: twee regels tekst hoog (de naam met de plaats eronder), als een plaatje van het bord met een vouw in het midden. */
+.pr-bord-rij{height:calc(var(--pr-rij,3.25em) - .25em);margin-bottom:.25em;border-radius:.3em;background:linear-gradient(var(--pr-plaat) 0 50%,var(--pr-plaat-2) 50% 100%);box-shadow:inset 0 0 0 .07em var(--pr-plaat-rand);white-space:nowrap;transform-origin:50% 0;backface-visibility:hidden;animation:pr-klap .5s cubic-bezier(.3,.7,.25,1) both;animation-delay:calc(var(--pr-i,0) * 40ms)}
+.pr-bord-rij>span{display:grid;align-content:center;min-width:0;line-height:1.14}
+.pr-bord-rij>span>*{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pr-bord-rij small{font-size:.72em;color:var(--pr-stil);font-variant-numeric:tabular-nums}
+.pr-b-datum b{font-weight:800;font-size:1.05em;color:var(--pr-letop-tekst);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+/* Een mijlpaal die al voorbij is: de datum in de kleur van te laat (het woord "geleden" staat eronder). */
+.pr-b-datum.voorbij b{color:var(--pr-telaat-tekst)}
+.pr-b-project b{font-weight:800;font-size:1.22em;letter-spacing:-.02em}
+.pr-b-mijlpaal b{font-weight:600}
+.pr-b-mijlpaal b::first-letter{text-transform:uppercase}
+.pr-b-mijlpaal small{display:flex;align-items:center;gap:.45em}
+.pr-b-mijlpaal small i{flex:none;width:.75em;height:.75em;border-radius:50%}
+.pr-bord-rij>.pr-b-wie{display:block;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.pr-b-wie small{font-size:.7em;font-weight:800;letter-spacing:.08em}
+.pr-bord-rij>.pr-b-stand{display:block}
+.pr-b-stand b{display:inline-block;padding:.22em .65em;border-radius:.3em;background:var(--pr-klaar);color:#111;font-size:.86em;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
+.pr-b-stand b[data-licht="telaat"]{background:var(--pr-telaat)}
+.pr-b-stand b[data-licht="letop"]{background:var(--pr-letop)}
+@keyframes pr-klap{0%{transform:rotateX(-88deg);opacity:0}55%{opacity:1}100%{transform:rotateX(0)}}
+@media (prefers-reduced-motion:reduce){.pr-bord-rij{animation:none}}

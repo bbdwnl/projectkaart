@@ -3,7 +3,7 @@ import projecten from '~/data/projecten.json'
 import { maakDemoGegevens } from './voorbeeldgegevens'
 import { isAfgehandeld, kaartjesVan, KOLOMMEN, overzichtZin } from '~/lib/overzicht'
 import {
-  bordRijen, komendeMijlpalen, leesPresentatie, metVoorinstelling, msTotHerladen, pasBord, pasKolommen, PRESENTATIE_STANDAARD, schermKaartjes,
+  BORD_MIN_BREED, bordRijen, bordRijHoogte, komendeMijlpalen, leesPresentatie, metVoorinstelling, msTotHerladen, pasBord, pasKolommen, PRESENTATIE_STANDAARD, schermKaartjes,
   standTekst, volgendePoging, VOORINSTELLINGEN, voorinstellingVan,
 } from '~/lib/presentatie'
 
@@ -57,17 +57,46 @@ describe('presentatie: passend op het scherm', () => {
     expect(pasKolommen([40, 40, 40, 40], 400, 300, m).schaal).toBe(0.5)
     expect(pasKolommen([], 1920, 900, m).kolommen).toEqual([])
   })
-  const b = { rijHoog: 40, kopHoog: 60, min: 0.6, max: 2 }
-  it('zet het hele bord op één pagina als de regels leesbaar passen', () => {
-    expect(pasBord(20, 900, b)).toEqual({ schaal: 900 / (60 + 20 * 40), perPagina: 20, paginas: 1 })
-    expect(pasBord(3, 900, b)).toMatchObject({ schaal: 2, paginas: 1 })
-    expect(pasBord(0, 900, b)).toMatchObject({ paginas: 1, perPagina: 0 })
+})
+
+describe('presentatie: het vertrekbord passend op het scherm', () => {
+  const b = { rijHoog: 40, kopHoog: 60, min: 0.6, max: 2, paneelTussen: 20, maxPanelen: 3 }
+  it('houdt één paneel als de regels daar groot genoeg in passen', () => {
+    expect(pasBord(3, 2000, 900, b, 500)).toEqual({ schaal: 2, panelen: 1, perPaneel: 3, perPagina: 3, paginas: 1 })
   })
-  it('maakt pagina\'s als de letter anders te klein wordt', () => {
-    const r = pasBord(60, 900, b) // 900/(60+2400) = 0,37 < 0,6
+  it('verdeelt de regels over twee panelen als de letter daar groter van wordt', () => {
+    // één paneel: 900/(60+20×40) = 1,05; twee: 900/(60+10×40) = 1,96; drie: de breedte laat 1,95 toe
+    const r = pasBord(20, 3000, 900, b, 500)
+    expect(r).toMatchObject({ panelen: 2, perPaneel: 10, perPagina: 20, paginas: 1 })
+    expect(r.schaal).toBeCloseTo(900 / (60 + 10 * 40), 5)
+  })
+  it('blijft bij één paneel op een smal scherm, en blijft daar binnen de breedte', () => {
+    expect(pasBord(20, 600, 900, b, 500)).toMatchObject({ panelen: 1, perPaneel: 20, schaal: 900 / (60 + 20 * 40) })
+    expect(pasBord(3, 400, 900, b, 500)).toMatchObject({ panelen: 1, schaal: 0.8 }) // 400/500: de breedte bepaalt
+  })
+  it('maakt pagina\'s als de letter anders te klein wordt, met zoveel panelen als er passen', () => {
+    const r = pasBord(200, 1200, 900, b, 500) // drie panelen van 100/67 regels: hooguit 0,33 < 0,6
     expect(r.schaal).toBe(0.6)
-    expect(r.perPagina).toBe(Math.floor((900 - 60 * 0.6) / (40 * 0.6))) // 36
+    expect(r.panelen).toBe(3) // (3×500 + 2×20) × 0,6 = 924 ≤ 1200
+    expect(r.perPaneel).toBe(Math.floor((900 - 60 * 0.6) / (40 * 0.6))) // 36
+    expect(r.perPagina).toBe(108)
     expect(r.paginas).toBe(2)
+    expect(pasBord(200, 400, 900, b, 500)).toMatchObject({ schaal: 0.6, panelen: 1, perPagina: 36, paginas: 6 })
+  })
+  it('breekt niet zonder projecten of zolang de breedte nog niet gemeten is', () => {
+    expect(pasBord(0, 2000, 900, b, 500)).toEqual({ schaal: 2, panelen: 1, perPaneel: 0, perPagina: 0, paginas: 1 })
+    expect(pasBord(20, 0, 900, b, 500)).toMatchObject({ panelen: 1, perPaneel: 20, schaal: 900 / (60 + 20 * 40) })
+  })
+  it('rekt de regels op als er hoogte over is, hooguit 30 procent', () => {
+    const r = { schaal: 1, panelen: 2, perPaneel: 10, perPagina: 20, paginas: 1 }
+    expect(bordRijHoogte(r, 60 + 10 * 40, b)).toBe(40) // precies passend: de gewone hoogte
+    expect(bordRijHoogte(r, 60 + 10 * 46, b)).toBe(46) // wat over is, verdeeld over de regels
+    expect(bordRijHoogte(r, 2000, b)).toBe(52) // hooguit 30 procent hoger
+    expect(bordRijHoogte({ ...r, schaal: 0.5 }, (60 + 10 * 46) * 0.5, b)).toBe(46) // de schaal telt mee
+    expect(bordRijHoogte({ ...r, perPaneel: 0 }, 900, b)).toBe(40) // zonder regels: de gewone hoogte
+  })
+  it('heeft met details meer breedte nodig dan zonder', () => {
+    expect(BORD_MIN_BREED.details).toBeGreaterThan(BORD_MIN_BREED.basis)
   })
 })
 

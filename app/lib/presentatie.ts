@@ -138,20 +138,62 @@ export function pasKolommen(aantallen: number[], breedte: number, hoogte: number
   return { schaal: m.min, rijen: Math.max(1, rijen), kolommen }
 }
 
-export interface BordMaten { rijHoog: number, kopHoog: number, min: number, max: number }
-export const BORD_MATEN: BordMaten = { rijHoog: 44, kopHoog: 64, min: 0.7, max: 2.4 }
+export interface BordMaten {
+  rijHoog: number
+  kopHoog: number
+  min: number
+  max: number
+  /** Tussen twee panelen naast elkaar. */
+  paneelTussen: number
+  maxPanelen: number
+}
+/** De maten van de opmaak in main.css (blok presentatie, vertrekbord): wijzigt de opmaak, dan hier ook. */
+export const BORD_MATEN: BordMaten = { rijHoog: 52, kopHoog: 40, min: 0.7, max: 2.4, paneelTussen: 20, maxPanelen: 3 }
+/** De kleinste breedte van één paneel bij schaal 1 (pixels): de vaste kolommen plus ruimte voor de naam van het project. */
+export const BORD_MIN_BREED = { basis: 698, details: 866 }
 
-export interface BordIndeling { schaal: number, perPagina: number, paginas: number }
+export interface BordIndeling {
+  schaal: number
+  /** Hoeveel panelen naast elkaar, zoals de borden op een station. */
+  panelen: number
+  /** Regels per paneel. */
+  perPaneel: number
+  perPagina: number
+  paginas: number
+}
 
 /**
- * Het vertrekbord: de grootste schaal waarbij alle regels passen. Wordt de letter daarmee kleiner dan de ondergrens,
- * dan de ondergrens, met zoveel regels per pagina als er dan passen.
+ * Het vertrekbord: de grootste schaal waarbij alle regels passen. Onder elkaar in één paneel, of over twee of drie
+ * panelen naast elkaar als de letter daar groter van wordt (minder regels onder elkaar, zolang het in de breedte past).
+ * Wordt de letter ook dan kleiner dan de ondergrens, dan de ondergrens, met pagina's.
+ * minBreed: de kleinste breedte van één paneel bij schaal 1. Zonder gemeten breedte (0): één paneel.
  */
-export function pasBord(aantal: number, hoogte: number, m: BordMaten): BordIndeling {
-  const schaal = Math.min(m.max, hoogte / (m.kopHoog + aantal * m.rijHoog))
-  if (schaal >= m.min) return { schaal, perPagina: aantal, paginas: 1 }
-  const perPagina = Math.max(1, Math.floor((hoogte - m.kopHoog * m.min) / (m.rijHoog * m.min)))
-  return { schaal: m.min, perPagina, paginas: Math.ceil(aantal / perPagina) }
+export function pasBord(aantal: number, breedte: number, hoogte: number, m: BordMaten, minBreed: number): BordIndeling {
+  const breedVoor = (n: number) => n * minBreed + (n - 1) * m.paneelTussen
+  const hoogstens = breedte > 0 ? m.maxPanelen : 1
+  let beste = { schaal: 0, panelen: 1, perPaneel: aantal }
+  for (let n = 1; n <= hoogstens; n++) {
+    const perPaneel = Math.ceil(aantal / n)
+    const schaal = Math.min(m.max, hoogte / (m.kopHoog + perPaneel * m.rijHoog), breedte > 0 ? breedte / breedVoor(n) : Infinity)
+    // Alleen meer panelen als de letter er echt groter van wordt.
+    if (schaal > beste.schaal + 1e-9) beste = { schaal, panelen: n, perPaneel }
+  }
+  if (beste.schaal >= m.min) return { ...beste, perPagina: aantal, paginas: 1 }
+  // Te veel regels: de kleinste letter, zoveel panelen als er dan in de breedte passen, en de rest op volgende pagina's.
+  let panelen = 1
+  for (let n = 2; n <= hoogstens; n++) if (breedVoor(n) * m.min <= breedte) panelen = n
+  const perPaneel = Math.max(1, Math.floor((hoogte - m.kopHoog * m.min) / (m.rijHoog * m.min)))
+  return { schaal: m.min, panelen, perPaneel, perPagina: panelen * perPaneel, paginas: Math.ceil(aantal / (panelen * perPaneel)) }
+}
+
+/**
+ * De hoogte van een regel op het bord, in pixels bij schaal 1. Bepaalt de breedte de schaal, dan blijft er hoogte
+ * over: de regels worden dan wat hoger (hooguit 30 procent), in alle panelen even hoog.
+ */
+export function bordRijHoogte(i: BordIndeling, hoogte: number, m: BordMaten): number {
+  if (!i.perPaneel) return m.rijHoog
+  const past = (hoogte / i.schaal - m.kopHoog) / i.perPaneel
+  return Math.round(Math.min(m.rijHoog * 1.3, Math.max(m.rijHoog, past)) * 100) / 100
 }
 
 // ---------- Wat er op het scherm staat ----------
