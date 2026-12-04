@@ -109,9 +109,11 @@ export interface KolomIndeling {
   schaal: number
   /** Hoeveel tegels er onder elkaar passen. */
   rijen: number
-  /** Per fase: hoeveel kolommen tegels. Een lege fase houdt er één. */
+  /** Per fase: hoeveel kolommen tegels. Een lege fase blijft staan, maar smal (LEGE_FASE van een kolom). */
   kolommen: number[]
 }
+/** Hoe breed een fase zonder projecten is, in kolommen tegels: genoeg voor de naam en "Geen projecten". */
+export const LEGE_FASE = 0.6
 
 /**
  * De grootste schaal waarbij alle tegels op het scherm passen. aantallen: de projecten per fase; breedte en hoogte:
@@ -121,7 +123,7 @@ export interface KolomIndeling {
 export function pasKolommen(aantallen: number[], breedte: number, hoogte: number, m: KolomMaten): KolomIndeling {
   const bij = (s: number) => {
     const rijen = Math.floor((hoogte - m.kopHoog * s) / ((m.tegelHoog + m.tussen) * s))
-    const kolommen = aantallen.map(n => Math.max(1, Math.ceil(n / Math.max(1, rijen))))
+    const kolommen = aantallen.map(n => (n ? Math.ceil(n / Math.max(1, rijen)) : LEGE_FASE))
     const nodig = kolommen.reduce((a, b) => a + b, 0) * (m.tegelBreed + m.tussen) * s + Math.max(0, kolommen.length - 1) * m.faseTussen * s
     return { rijen, kolommen, nodig }
   }

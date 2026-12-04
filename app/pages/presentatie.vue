@@ -2,7 +2,9 @@
 import type { Actie, Project, Taak, Uitzondering } from '~/lib/types'
 import { kaartjesVan, KOLOMMEN, overzichtZin } from '~/lib/overzicht'
 import { vandaag } from '~/lib/datum'
-import { KOLOM_MATEN, msTotHerladen, pasKolommen, SCHERM_FASEN, schermKaartjes, volgendePoging } from '~/lib/presentatie'
+import { komendeMijlpalen, KOLOM_MATEN, msTotHerladen, pasKolommen, SCHERM_FASEN, schermKaartjes, volgendePoging } from '~/lib/presentatie'
+import { signalen } from '~/lib/signalen'
+import { actiepunten } from '~/lib/actiepunten'
 
 // Presentatiemodus (beslissing 53): het projectenoverzicht voor het scherm op de afdeling. Zonder balk en bediening,
 // passend op het scherm, en het draait dagen achter elkaar: het ververst zichzelf, houdt de inlog in leven, rekent
@@ -89,6 +91,13 @@ watchEffect(() => {
   if (instellingen.value.weergave === 'kolommen') schaal.value = kolomIndeling.value.schaal
 })
 
+// ---------- Zijbalk: wat eraan komt en wat aandacht vraagt, van de projecten op het scherm ----------
+const getoond = computed(() => kaartjes.value.map(k => k.p))
+const mijlpalen = computed(() => komendeMijlpalen(kaartjes.value, nu.value))
+const aandachtspunten = computed(() => signalen(getoond.value, nu.value))
+/** De oudste deadline eerst: zo staan ze al in actiepunten(). */
+const actiesTeLaat = computed(() => actiepunten(acties.value, getoond.value, nu.value).filter(x => x.stand === 'telaat'))
+
 // ---------- De bediening: alleen als je de muis beweegt ----------
 const bediening = ref(false)
 const paneel = ref(false)
@@ -156,10 +165,11 @@ onBeforeUnmount(() => {
     </p>
     <template v-else>
       <PresentatieKop :zin="zin" :klok="instellingen.klok" :bijgewerkt="bijgewerkt" :storing="storing" />
-      <div class="pr-inhoud">
+      <div class="pr-inhoud" :class="{ 'met-zijbalk': instellingen.zijbalk }">
         <div ref="podiumEl" class="pr-podium" :style="{ fontSize: `${schaal * 16}px` }">
           <PresentatieKolommen v-if="instellingen.weergave === 'kolommen'" :kaartjes="kaartjes" :fasen="fasenAan" :indeling="kolomIndeling" :details="instellingen.details" :nu="nu" :tik="tik" />
         </div>
+        <PresentatieZijbalk v-if="instellingen.zijbalk" :mijlpalen="mijlpalen" :signalen="aandachtspunten" :acties="actiesTeLaat" :nu="nu" />
       </div>
       <p v-if="storing" class="pr-storing" role="status">Geen verbinding sinds {{ tijd(storing) }}</p>
     </template>

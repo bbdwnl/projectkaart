@@ -23,7 +23,7 @@ const breedte = (kolommen: number) => {
 
 <template>
   <div class="pr-fasen" :style="{ '--pr-rijen': indeling.rijen }">
-    <section v-for="b in blokken" :key="b.fase" class="pr-fase" :style="{ width: breedte(b.kolommen), '--pr-kolommen': b.kolommen }" :aria-label="b.naam">
+    <section v-for="b in blokken" :key="b.fase" class="pr-fase" :class="{ leeg: !b.kaartjes.length }" :style="{ width: breedte(b.kolommen), '--pr-kolommen': b.kolommen }" :aria-label="b.naam">
       <p class="pr-fase-kop" role="heading" aria-level="2">
         <i :style="{ background: b.kleur }" aria-hidden="true" />
         <span class="pr-fase-naam">{{ b.naam }}</span>

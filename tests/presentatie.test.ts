@@ -41,15 +41,19 @@ describe('presentatie: passend op het scherm', () => {
   it('kiest de grootste schaal waarbij alle tegels passen, met meer kolommen voor een volle fase', () => {
     const r = pasKolommen([2, 18, 7, 0], 1920, 900, m)
     expect(r.kolommen.length).toBe(4)
-    expect(r.kolommen[3]).toBe(1) // een lege fase houdt één kolom
+    expect(r.kolommen[3]).toBe(0.6) // een lege fase blijft staan, maar smal: ruim een halve tegel
     r.kolommen.forEach((k, i) => expect(k * r.rijen).toBeGreaterThanOrEqual([2, 18, 7, 0][i]!))
     const breed = (s: number, kol: number[]) => kol.reduce((a, b) => a + b, 0) * (m.tegelBreed + m.tussen) * s + (kol.length - 1) * m.faseTussen * s
     expect(breed(r.schaal, r.kolommen)).toBeLessThanOrEqual(1920)
     expect(r.rijen * (m.tegelHoog + m.tussen) * r.schaal + m.kopHoog * r.schaal).toBeLessThanOrEqual(900)
     expect(pasKolommen([2, 18, 7, 0], 3840, 1800, m).schaal).toBeGreaterThan(r.schaal) // 4K: groter
+    // Een lege fase kost minder breedte dan een fase met één project: de rest kan dan groter.
+    // (Hier is de breedte de beperking: 1400 breed, ruim hoog. 3,6 kolommen passen bij 1,7; 4 kolommen bij 1,54.)
+    expect(pasKolommen([2, 5, 7, 0], 1400, 2000, m).schaal).toBe(1.7)
+    expect(pasKolommen([2, 5, 7, 1], 1400, 2000, m).schaal).toBe(1.54)
   })
   it('blijft tussen de kleinste en de grootste schaal, ook zonder projecten of op een piepklein scherm', () => {
-    expect(pasKolommen([0, 0, 0, 0], 1920, 900, m)).toMatchObject({ schaal: 2, kolommen: [1, 1, 1, 1] })
+    expect(pasKolommen([0, 0, 0, 0], 1920, 900, m)).toMatchObject({ schaal: 2, kolommen: [0.6, 0.6, 0.6, 0.6] })
     expect(pasKolommen([40, 40, 40, 40], 400, 300, m).schaal).toBe(0.5)
     expect(pasKolommen([], 1920, 900, m).kolommen).toEqual([])
   })
