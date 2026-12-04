@@ -2,7 +2,7 @@
 import type { Actie, Project, Taak, Uitzondering } from '~/lib/types'
 import { kaartjesVan, KOLOMMEN, overzichtZin } from '~/lib/overzicht'
 import { vandaag } from '~/lib/datum'
-import { msTotHerladen, schermKaartjes, volgendePoging } from '~/lib/presentatie'
+import { KOLOM_MATEN, msTotHerladen, pasKolommen, SCHERM_FASEN, schermKaartjes, volgendePoging } from '~/lib/presentatie'
 
 // Presentatiemodus (beslissing 53): het projectenoverzicht voor het scherm op de afdeling. Zonder balk en bediening,
 // passend op het scherm, en het draait dagen achter elkaar: het ververst zichzelf, houdt de inlog in leven, rekent
@@ -79,6 +79,16 @@ watch(podiumEl, (el) => {
   meter.observe(el)
 })
 
+// ---------- Kolommen: de fasen die aan staan, en hoe groot de tegels kunnen zijn ----------
+const fasenAan = computed(() => SCHERM_FASEN.filter(f => instellingen.value.fasen[f]))
+const kolomIndeling = computed(() => pasKolommen(
+  fasenAan.value.map(f => kaartjes.value.filter(k => k.p.fase === f).length), podium.breedte, podium.hoogte,
+  KOLOM_MATEN[instellingen.value.details ? 'details' : 'basis'],
+))
+watchEffect(() => {
+  if (instellingen.value.weergave === 'kolommen') schaal.value = kolomIndeling.value.schaal
+})
+
 // ---------- De bediening: alleen als je de muis beweegt ----------
 const bediening = ref(false)
 const paneel = ref(false)
@@ -147,7 +157,9 @@ onBeforeUnmount(() => {
     <template v-else>
       <PresentatieKop :zin="zin" :klok="instellingen.klok" :bijgewerkt="bijgewerkt" :storing="storing" />
       <div class="pr-inhoud">
-        <div ref="podiumEl" class="pr-podium" :style="{ fontSize: `${schaal * 16}px` }" />
+        <div ref="podiumEl" class="pr-podium" :style="{ fontSize: `${schaal * 16}px` }">
+          <PresentatieKolommen v-if="instellingen.weergave === 'kolommen'" :kaartjes="kaartjes" :fasen="fasenAan" :indeling="kolomIndeling" :details="instellingen.details" :nu="nu" :tik="tik" />
+        </div>
       </div>
       <p v-if="storing" class="pr-storing" role="status">Geen verbinding sinds {{ tijd(storing) }}</p>
     </template>

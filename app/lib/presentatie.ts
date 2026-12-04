@@ -101,8 +101,8 @@ export interface KolomMaten {
 }
 /** De maten van de opmaak in main.css (blok presentatie): wijzigt de opmaak, dan hier ook. */
 export const KOLOM_MATEN: Record<'basis' | 'details', KolomMaten> = {
-  basis: { tegelBreed: 250, tegelHoog: 74, tussen: 10, kopHoog: 58, faseTussen: 22, min: 0.55, max: 2.6 },
-  details: { tegelBreed: 280, tegelHoog: 132, tussen: 10, kopHoog: 58, faseTussen: 22, min: 0.55, max: 2.6 },
+  basis: { tegelBreed: 250, tegelHoog: 76, tussen: 10, kopHoog: 58, faseTussen: 22, min: 0.55, max: 2.6 },
+  details: { tegelBreed: 290, tegelHoog: 120, tussen: 10, kopHoog: 58, faseTussen: 22, min: 0.55, max: 2.6 },
 }
 
 export interface KolomIndeling {
