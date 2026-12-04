@@ -247,5 +247,5 @@ export function useGebruiker() {
   const initialen = computed(() => (gebruiker.value?.naam ?? '')
     .split(/[\s.@]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join(''))
 
-  return { gebruiker, melding, geblokkeerdTot, start, stuurLink, devInloggen, metLink, metCode, terugNaInloggen, bewaarNaam, naamVoorstel, uitloggen, initialen }
+  return { gebruiker, melding, geblokkeerdTot, actief, start, stuurLink, devInloggen, metLink, metCode, terugNaInloggen, bewaarNaam, naamVoorstel, uitloggen, initialen }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const route = useRoute()
-const metBalk = computed(() => route.path !== '/login' && !route.meta.extern)
+// Geen balk en feedbackknop op het inlogscherm, de pagina's voor externen en de presentatie op het scherm van de afdeling.
+const metBalk = computed(() => route.path !== '/login' && !route.meta.extern && !route.meta.presentatie)
 // De vormgeving (Kaarten of Zakelijk) als attribuut op <html>: thema-zakelijk.css hangt daaraan.
 const { thema } = useThema()
 useHead({ htmlAttrs: { 'data-thema': thema } })

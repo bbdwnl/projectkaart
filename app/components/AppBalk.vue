@@ -17,6 +17,15 @@ const menu = ref<HTMLElement>()
 const mobielOpen = ref(false)
 const mobiel = ref<HTMLElement>()
 
+/**
+ * De presentatiemodus (beslissing 53): het overzicht op het scherm van de afdeling. Volledig scherm vragen kan alleen
+ * binnen de klik zelf; weigert de browser, dan start de presentatie gewoon in het venster.
+ */
+function presenteer() {
+  document.documentElement.requestFullscreen?.().catch(() => {})
+  navigateTo('/presentatie')
+}
+
 function sluit(e: MouseEvent) {
   if (menu.value && !menu.value.contains(e.target as Node)) menuOpen.value = false
   if (mobiel.value && !mobiel.value.contains(e.target as Node)) mobielOpen.value = false
@@ -50,6 +59,10 @@ onBeforeUnmount(() => {
         </template>
       </nav>
       <div class="rechts">
+        <button v-if="gebruiker && route.path === '/'" type="button" class="knop klein alleen-breed presentatie-knop" title="Het overzicht voor het scherm op de afdeling: zonder menu, en het ververst zichzelf" @click="presenteer">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /></svg>
+          Presentatie
+        </button>
         <ThemaKeuze v-if="gebruiker" class="alleen-breed" />
         <div v-if="gebruiker" ref="menu" class="gebruiker-menu alleen-breed">
           <button type="button" class="avatar" :aria-expanded="menuOpen" aria-haspopup="true" :title="gebruiker.naam" @click="menuOpen = !menuOpen">{{ initialen || '?' }}</button>

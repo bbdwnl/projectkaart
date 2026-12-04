@@ -1366,3 +1366,73 @@ fieldset.kaal:disabled .inst-nieuw,fieldset.kaal:disabled .inst-knopjes button,f
   :root{--kol-status:156px}
   :is(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color],[type=hidden]),select,textarea):not(.login-code,.code-invoer,.datumvenster-veld .veld){font-size:16px!important}
 }
+
+/* ---------- presentatie (beslissing 53): het overzicht op het scherm van de afdeling ----------
+   Staat los van de thema's: eigen kleuren (licht en donker), altijd de letter van Kaarten, en klassen met pr- zodat
+   geen regel van Kaarten of Zakelijk erin doorwerkt (daarom ook geen h1, h2 of h3). Maten in em: de kop en de
+   bediening groeien mee met de hoogte van het scherm (16px op 1080p, 32px op 4K); de weergave zelf krijgt van de
+   pagina de grootste lettergrootte waarbij alles past (app/lib/presentatie.ts). */
+.presentatie{
+  --pr-grond:#f3f4f0; --pr-vlak:#ffffff; --pr-inkt:#111111; --pr-stil:#5f615c; --pr-rand:#111111; --pr-lijn:#dcded7; --pr-open:#d5d7d0;
+  --pr-telaat:#c26e60; --pr-letop:#d6a461; --pr-klaar:#6fa287; --pr-blauw:#6ba4b8;
+  --pr-telaat-tekst:#9b4335; --pr-letop-tekst:#8a5a17; --pr-klaar-tekst:#3f6b55;
+  position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;cursor:none;
+  background:var(--pr-grond);color:var(--pr-inkt);
+  font:400 clamp(11px,1.48vh,34px)/1.3 "Schibsted Grotesk Variable","Schibsted Grotesk",system-ui,sans-serif;letter-spacing:0;
+}
+.presentatie[data-donker="true"]{
+  --pr-grond:#0d1012; --pr-vlak:#171b1e; --pr-inkt:#f4f4ef; --pr-stil:#a2a7a4; --pr-rand:#3b4246; --pr-lijn:#2a3034; --pr-open:#3d4347;
+  --pr-telaat-tekst:#eba395; --pr-letop-tekst:#ecc78d; --pr-klaar-tekst:#a3d0b8;
+}
+.presentatie.pr-actief{cursor:auto}
+.presentatie p,.presentatie ul{margin:0;padding:0;list-style:none}
+:root:root .presentatie :focus-visible{outline:.2em solid var(--pr-blauw);outline-offset:.15em;border-radius:.4em}
+.pr-melding{place-self:center;grid-row:1/-1;display:grid;gap:1.2em;justify-items:center;max-width:36em;text-align:center;font-size:1.4em;font-weight:700}
+.pr-melding .pr-knop{background:var(--pr-inkt);color:var(--pr-grond)}
+.pr-storing{position:absolute;right:1.6em;bottom:1.1em;padding:.45em 1em;border-radius:999px;background:var(--pr-telaat);color:#111;font-size:.95em;font-weight:700}
+
+.pr-kop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2.2em;align-items:center;padding:1.5em 2.2em 1.3em}
+.pr-logo{display:block;height:2.5em;width:auto}
+.pr-titel{display:grid;gap:.55em;min-width:0}
+.pr-zin{font-weight:900;font-size:2em;line-height:1.05;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr-legenda{display:flex;flex-wrap:wrap;gap:.3em 1.5em;font-size:.9em;font-weight:500;color:var(--pr-stil)}
+.pr-legenda li{display:flex;align-items:center;gap:.5em}
+.pr-legenda i{width:1em;height:1em;border-radius:.28em;background:var(--pr-open)}
+.pr-legenda i[data-licht="telaat"]{background:var(--pr-telaat)}
+.pr-legenda i[data-licht="letop"]{background:var(--pr-letop)}
+.pr-legenda i[data-licht="klaar"]{background:var(--pr-klaar)}
+.pr-tijd{display:grid;justify-items:end;gap:.1em;text-align:right;white-space:nowrap}
+.pr-klok{font-weight:900;font-size:2.7em;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pr-dag{font-size:1em;font-weight:500}
+.pr-bijgewerkt{font-size:.8em;color:var(--pr-stil);font-variant-numeric:tabular-nums}
+.pr-bijgewerkt.storing{color:var(--pr-telaat-tekst);font-weight:700}
+
+.pr-inhoud{display:grid;grid-template-columns:minmax(0,1fr);gap:1.8em;min-height:0;padding:0 2.2em 1.8em}
+.pr-podium{min-width:0;min-height:0;overflow:hidden}
+
+/* de bediening: alleen als je de muis beweegt */
+.pr-bediening{position:absolute;top:1em;right:1em;z-index:5;display:grid;justify-items:end;gap:.6em;color:#fff;opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.pr-actief .pr-bediening{opacity:1;visibility:visible;transition:opacity .25s}
+.pr-balk{display:flex;align-items:center;gap:.5em;padding:.45em;border-radius:999px;background:#111;box-shadow:0 .6em 1.8em -.6em rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.14)}
+.pr-keuze{display:flex;gap:.15em;padding:.2em;border-radius:999px;background:rgba(255,255,255,.13)}
+.pr-keuze button{border:0;border-radius:999px;background:none;color:inherit;padding:.42em .95em;font-size:.9em;font-weight:700;cursor:pointer;white-space:nowrap}
+.pr-keuze button[aria-pressed="true"]{background:#fff;color:#111}
+.pr-knop{border:0;border-radius:999px;background:rgba(255,255,255,.13);color:inherit;padding:.62em 1.1em;font-size:.9em;font-weight:700;cursor:pointer;white-space:nowrap}
+.pr-knop:hover,.pr-keuze button:not([aria-pressed="true"]):hover{background:rgba(255,255,255,.24)}
+.pr-knop.pr-stop{background:#c26e60;color:#111}
+.pr-aangepast{padding:0 .4em;font-size:.82em;font-weight:500;opacity:.75}
+.pr-paneel{width:27em;max-height:calc(100dvh - 6em);overflow:auto;padding:.5em 1.3em 1.1em;border-radius:1.1em;background:#111;box-shadow:0 .8em 2.4em -.8em rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.14)}
+.pr-rij{display:flex;align-items:center;justify-content:space-between;gap:1.2em;padding:.75em 0;border-bottom:1px solid rgba(255,255,255,.13)}
+.pr-rij.pr-fasen{align-items:flex-start}
+.pr-naam{display:grid;gap:.1em;font-weight:700}
+.pr-naam small{font-size:.8em;font-weight:400;opacity:.65}
+.pr-schakel{flex:none;width:2.9em;height:1.65em;padding:.18em;border:0;border-radius:999px;background:rgba(255,255,255,.22);cursor:pointer;transition:background-color .2s}
+.pr-schakel i{display:block;width:1.29em;height:1.29em;border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.pr-schakel[aria-checked="true"]{background:#6fa287}
+.pr-schakel[aria-checked="true"] i{transform:translateX(1.25em)}
+.pr-vinkjes{display:grid;grid-template-columns:auto auto;gap:.45em 1.3em;font-size:.92em;font-weight:500}
+.pr-vinkjes label{display:flex;align-items:center;gap:.5em;cursor:pointer}
+.pr-vinkjes input{width:1.15em;height:1.15em;margin:0;accent-color:#6fa287}
+.pr-uitleg{margin-top:.9em!important;font-size:.8em;line-height:1.4;opacity:.65}
+/* de knop in de balk van de app (alleen op Projecten) */
+.presentatie-knop{color:var(--zwart)}
