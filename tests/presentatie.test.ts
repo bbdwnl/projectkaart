@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import projecten from '~/data/projecten.json'
 import { maakDemoGegevens } from './voorbeeldgegevens'
 import { isAfgehandeld, kaartjesVan, KOLOMMEN, overzichtZin } from '~/lib/overzicht'
+import { naarIso, plusDagen } from '~/lib/datum'
 import {
-  BORD_MIN_BREED, bordRijen, bordRijHoogte, komendeMijlpalen, leesPresentatie, metVoorinstelling, msTotHerladen, pasBord, pasKolommen, PRESENTATIE_STANDAARD, schermKaartjes,
+  BORD_MIN_BREED, bordMetMeer, bordRijen, bordRijHoogte, komendeMijlpalen, leesPresentatie, metVoorinstelling, msTotHerladen, pasBord, pasKolommen, PRESENTATIE_STANDAARD, schermKaartjes,
   standTekst, TOP_KEUZES, topPerFase, volgendePoging, VOORINSTELLINGEN, voorinstellingVan,
 } from '~/lib/presentatie'
 
@@ -16,6 +17,11 @@ describe('presentatie: instellingen', () => {
     expect(leesPresentatie(JSON.stringify({ weergave: 'vertrekbord', ververs: 60, fasen: { nazorg: false } }))).toMatchObject({ weergave: 'vertrekbord', ververs: 60, fasen: { haalbaarheid: true, nazorg: false } })
     expect(leesPresentatie({ weergave: 'iets', ververs: 7, klok: 'ja', onzin: 1 })).toEqual(PRESENTATIE_STANDAARD)
     expect(leesPresentatie('{kapot')).toEqual(PRESENTATIE_STANDAARD)
+  })
+  it('breekt niet op een cookie met null of een verkeerd type op de plek van een groep', () => {
+    expect(leesPresentatie({ fasen: null })).toEqual(PRESENTATIE_STANDAARD)
+    expect(leesPresentatie({ fasen: 'alles', top: null, klok: null })).toEqual(PRESENTATIE_STANDAARD)
+    expect(leesPresentatie({ fasen: [false] }).fasen).toEqual(PRESENTATIE_STANDAARD.fasen)
   })
   it('zet alle fasen weer aan als ze allemaal uit staan', () => {
     const uit = { haalbaarheid: false, ontwikkeling: false, uitvoering: false, nazorg: false }
@@ -104,6 +110,18 @@ describe('presentatie: het vertrekbord passend op het scherm', () => {
     expect(bordRijHoogte({ ...r, schaal: 0.5 }, (60 + 10 * 46) * 0.5, b)).toBe(46) // de schaal telt mee
     expect(bordRijHoogte({ ...r, perPaneel: 0 }, 900, b)).toBe(40) // zonder regels: de gewone hoogte
   })
+  it('zet "en nog 3 meer" als laatste regel als alles op één pagina past, en anders in de kop', () => {
+    // 20 regels en de regel erbij: 21 regels op één pagina
+    expect(bordMetMeer(20, 3, 3000, 900, b, 500)).toMatchObject({ paginas: 1, perPagina: 21, meerAlsRegel: true })
+    // niets buiten de top: geen extra regel
+    expect(bordMetMeer(20, 0, 3000, 900, b, 500)).toMatchObject({ paginas: 1, perPagina: 20, meerAlsRegel: false })
+    // met pagina's geen eigen regel: anders komt er een pagina met alleen die regel
+    expect(bordMetMeer(200, 3, 1200, 900, b, 500)).toMatchObject({ paginas: 2, perPagina: 108, meerAlsRegel: false })
+    // precies vol (108 regels in drie panelen): de regel erbij zou een tweede pagina kosten, dus in de kop
+    expect(pasBord(108, 1200, 900, b, 500).paginas).toBe(1)
+    expect(pasBord(109, 1200, 900, b, 500).paginas).toBe(2)
+    expect(bordMetMeer(108, 3, 1200, 900, b, 500)).toMatchObject({ paginas: 1, perPagina: 108, meerAlsRegel: false })
+  })
   it('heeft met details meer breedte nodig dan zonder', () => {
     expect(BORD_MIN_BREED.details).toBeGreaterThan(BORD_MIN_BREED.basis)
   })
@@ -160,17 +178,16 @@ describe('presentatie: wat er op het scherm staat', () => {
     expect(rijen.some(r => r.k.p.naam === 'Zonder datum' && r.mijlpaal === null)).toBe(true)
     expect(rijen[0]!.stand).toEqual(standTekst(rijen[0]!.k.t))
   })
-  it('geeft de mijlpalen van de komende 35 dagen, de eerste bovenaan', () => {
-    const alle = bordRijen(kaartjes, nu).filter(r => r.mijlpaal && r.mijlpaal.dagen >= 0 && r.mijlpaal.dagen <= 35)
-    const m = komendeMijlpalen(kaartjes, nu)
-    expect(m.length).toBe(alle.length)
-    expect(m.every(x => x.dagen >= 0 && x.dagen <= 35)).toBe(true)
-    for (let i = 1; i < m.length; i++) expect(m[i - 1]!.dagen).toBeLessThanOrEqual(m[i]!.dagen)
-    expect(komendeMijlpalen(kaartjes, nu, 0).every(x => x.dagen === 0)).toBe(true)
-    // Ver genoeg vooruit: dan staat elke mijlpaal die nog komt erin, met de naam van het project erbij.
-    const ver = komendeMijlpalen(kaartjes, nu, 5000)
-    expect(ver.length).toBeGreaterThan(0)
-    expect(ver.every(x => x.project && x.naam)).toBe(true)
+  it('geeft alle harde datums van de komende 35 dagen, niet alleen de mijlpaal van de fase', () => {
+    const basis = kaartjes.find(k => k.p.fase === 'uitvoering')!
+    // In uitvoering is de mijlpaal van de fase start afbouw (hier al voorbij); de oplevering over tien dagen hoort erbij.
+    const proef = { ...basis, p: { ...basis.p, naam: 'Proef', datum_casco: null, datum_voorbereiding: null, datum_inkoop: naarIso(plusDagen(nu, 36)), datum_afbouw: naarIso(plusDagen(nu, -5)), datum_oplevering: naarIso(plusDagen(nu, 10)) } }
+    expect(komendeMijlpalen([proef], nu)).toEqual([{ naam: 'Oplevering', project: 'Proef', datum: plusDagen(nu, 10), dagen: 10 }])
+    // Vandaag en dag 35 tellen mee; de eerste datum staat bovenaan.
+    const twee = { ...proef, p: { ...proef.p, naam: 'Twee', datum_oplevering: naarIso(nu), datum_casco: naarIso(plusDagen(nu, 35)) } }
+    expect(komendeMijlpalen([proef, twee], nu).map(m => `${m.project}: ${m.naam} ${m.dagen}`)).toEqual(['Twee: Oplevering 0', 'Proef: Oplevering 10', 'Twee: Start casco 35'])
+    expect(komendeMijlpalen([proef, twee], nu, 5).map(m => m.project)).toEqual(['Twee'])
+    expect(komendeMijlpalen([], nu)).toEqual([])
   })
   it('rekent tot de eerstvolgende 04:00, ook over middernacht', () => {
     expect(msTotHerladen(new Date(2026, 11, 4, 3, 0))).toBe(60 * 60_000)

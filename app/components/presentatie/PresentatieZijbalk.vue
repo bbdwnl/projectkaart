@@ -53,7 +53,7 @@ watch(() => [props.mijlpalen, props.signalen, props.acties], meet, { flush: 'pos
     <section class="pr-blok">
       <p class="pr-blok-kop" role="heading" aria-level="2">Komende mijlpalen <span>{{ mijlpalen.length }}</span></p>
       <ul :ref="el => { lijsten.mijlpalen = el as HTMLElement }" class="pr-lijst">
-        <li v-for="(m, i) in mijlpalen" v-show="i < toon.mijlpalen" :key="`${m.project}-${m.naam}`" class="pr-mijlpaal">
+        <li v-for="(m, i) in mijlpalen" v-show="i < toon.mijlpalen" :key="`${i}-${m.project}-${m.naam}`" class="pr-mijlpaal">
           <b class="pr-datum">{{ dagMaand(m.datum) }}</b>
           <span class="pr-wat"><b>{{ m.project }}</b><small>{{ m.naam }}</small></span>
           <span class="pr-wanneer">{{ dagenKort(m.dagen) }}</span>

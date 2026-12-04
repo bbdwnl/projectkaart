@@ -8,9 +8,10 @@ import { fmt } from '~/lib/datum'
 // zoals het bord op een station. Bij het verversen en bij een andere pagina klappen de regels één voor één om.
 // De pagina rekent uit hoe groot de regels kunnen zijn en of er pagina's nodig zijn (pasBord); dit onderdeel tekent.
 /** rijHoogte: de hoogte van een regel in pixels bij schaal 1 (bordRijHoogte). meer: hoeveel projecten buiten de top vallen. */
-const props = defineProps<{ rijen: BordRij[], meer: number, indeling: BordIndeling, rijHoogte: number, details: boolean, tik: number }>()
-/** De regels van het bord, met als laatste "en nog 3 meer" (null) als er projecten buiten de top vallen. */
-const regels = computed<(BordRij | null)[]>(() => (props.meer ? [...props.rijen, null] : props.rijen))
+// meerAlsRegel: "en nog 3 meer" is de laatste regel van het bord; anders (pagina's) staat het in de kop (bordMetMeer).
+const props = defineProps<{ rijen: BordRij[], meer: number, meerAlsRegel: boolean, indeling: BordIndeling, rijHoogte: number, details: boolean, tik: number }>()
+/** De regels van het bord, met als laatste "en nog 3 meer" (null) als dat een regel is. */
+const regels = computed<(BordRij | null)[]>(() => (props.meer && props.meerAlsRegel ? [...props.rijen, null] : props.rijen))
 
 /** Passen niet alle regels leesbaar op het scherm, dan elke twintig seconden de volgende pagina. */
 const pagina = ref(0)
@@ -41,7 +42,7 @@ const erbij = (r: BordRij) => [r.k.p.plaats, r.k.p.nummer].filter(Boolean).join(
         <span role="columnheader">Project</span>
         <span role="columnheader">Mijlpaal<template v-if="details"> · fase</template></span>
         <span v-if="details" role="columnheader">Wie</span>
-        <span role="columnheader" class="pr-bord-stand">Stand<b v-if="indeling.paginas > 1 && n === panelen.length - 1" class="pr-pagina" aria-label="Pagina">{{ pagina + 1 }} / {{ indeling.paginas }}</b></span>
+        <span role="columnheader" class="pr-bord-stand">Stand<b v-if="n === panelen.length - 1 && (indeling.paginas > 1 || (meer && !meerAlsRegel))" class="pr-pagina"><template v-if="meer && !meerAlsRegel">en nog {{ meer }} meer</template><template v-if="indeling.paginas > 1"><template v-if="meer && !meerAlsRegel"> · </template>{{ pagina + 1 }} / {{ indeling.paginas }}</template></b></span>
       </div>
       <template v-for="(r, i) in paneel" :key="`${tik}-${pagina}-${r?.k.p.id ?? 'meer'}`">
         <div v-if="r" class="pr-bord-rij" role="row" :style="{ '--pr-i': n * indeling.perPaneel + i }">

@@ -53,6 +53,20 @@ export const MAX_FOUTE_CODES = 5
 /** Tot wanneer een inlog geldt als hij sinds dit moment (inloggen of laatste gebruik) niet meer wordt gebruikt. */
 export const verlooptOp = (moment: Date) => new Date(moment.getTime() + INLOGDUUR_DAGEN * 24 * 3600 * 1000)
 
+/** Antwoordt de database niet, dan vraagt de app het na zoveel minuten opnieuw, in plaats van uit te loggen. */
+export const GEEN_ANTWOORD_MINUTEN = 60
+/**
+ * Tot wanneer de inlog op dit apparaat geldt (ms), of null als hij verlopen is. gemeld: wat de database zei
+ * (ik_ben_actief): een moment, null (verlopen), of undefined als zij niet antwoordde. Zonder antwoord rekent het scherm
+ * vanaf het inloggen, maar het logt dan niet uit: een inlog die al langer dan 30 dagen in gebruik is (het scherm op de
+ * afdeling) zou anders bij één haperende verbinding weg zijn. De database blijft de baas: zij laat niets zien als de
+ * inlog echt verlopen is.
+ */
+export function geldigTot(gemeld: number | null | undefined, moment: Date, nu: number): number | null {
+  if (gemeld === null) return null
+  return gemeld ?? Math.max(verlooptOp(moment).getTime(), nu + GEEN_ANTWOORD_MINUTEN * 60_000)
+}
+
 /** De melding bij een adres dat niet mag: hij zegt niet welk domein wel mag. */
 export const FOUT_ADRES = 'Foutief of onbekend e-mailadres.'
 

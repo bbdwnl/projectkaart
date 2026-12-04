@@ -25,14 +25,19 @@ export const WEERGAVE_STANDAARD: Weergave = {
 
 const kopie = <T>(o: T): T => JSON.parse(JSON.stringify(o))
 
-/** Neemt alleen bekende sleutels met het juiste type over: een oude of kapotte cookie breekt niets. */
-function samenvoegen(basis: Record<string, unknown>, extra: unknown): void {
+/**
+ * Neemt alleen bekende sleutels met het juiste type over: een oude of kapotte cookie breekt niets. Een groep (object)
+ * wordt alleen met een groep samengevoegd; staat er null, een lijst of een losse waarde op die plek, dan blijft de
+ * standaard staan (typeof null is ook 'object': zonder deze regel verving null de hele groep).
+ */
+export function samenvoegen(basis: Record<string, unknown>, extra: unknown): void {
   if (!extra || typeof extra !== 'object') return
   for (const [k, v] of Object.entries(extra as Record<string, unknown>)) {
     if (!(k in basis)) continue
     const b = basis[k]
-    if (b && typeof b === 'object' && v && typeof v === 'object') samenvoegen(b as Record<string, unknown>, v)
-    else if (typeof b === typeof v) basis[k] = v
+    if (b && typeof b === 'object') {
+      if (v && typeof v === 'object' && !Array.isArray(v)) samenvoegen(b as Record<string, unknown>, v)
+    } else if (typeof b === typeof v) basis[k] = v
   }
 }
 

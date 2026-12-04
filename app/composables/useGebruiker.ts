@@ -1,6 +1,6 @@
 import type { EmailOtpType, Session, SupabaseClient } from '@supabase/supabase-js'
 import type { Gebruiker } from '~/lib/types'
-import { ACTIEF_MINUTEN, FOUT_ADRES, GEEN_POGINGEN, inlogMoment, leesPogingen, naamUitEmail, naFoutAdres, vanDomein, veiligPad, verlooptOp, type Pogingen } from '~/lib/inlog'
+import { ACTIEF_MINUTEN, FOUT_ADRES, GEEN_ANTWOORD_MINUTEN, geldigTot, GEEN_POGINGEN, inlogMoment, leesPogingen, naamUitEmail, naFoutAdres, vanDomein, veiligPad, type Pogingen } from '~/lib/inlog'
 
 /** Waar je was toen je de inloglink aanvroeg; de link zelf brengt je naar /login. */
 const TERUG_SLEUTEL = 'projectkaart_terug'
@@ -34,7 +34,11 @@ async function meldActief(nu = false): Promise<number | null | undefined> {
   if (!sb || (!nu && Date.now() - laatstGemeld < ACTIEF_MINUTEN * 60_000)) return undefined
   laatstGemeld = Date.now()
   const { data, error } = await sb.rpc('ik_ben_actief')
-  if (error) return undefined
+  if (error) {
+    // Niet gelukt is niet gemeld: de volgende keer meteen opnieuw, niet pas over een kwartier.
+    laatstGemeld = 0
+    return undefined
+  }
   return typeof data === 'string' ? Date.parse(data) : null
 }
 
@@ -45,10 +49,20 @@ export function useGebruiker() {
   const geblokkeerdTot = useState('inlogblokkade', () => leesBewaard().tot)
   const router = useRouter()
 
-  /** Uitloggen zodra de inlog zonder verder gebruik verloopt (de database laat je dan ook niet meer toe). */
-  function zetKlok(tot: number) {
+  /**
+   * Uitloggen zodra de inlog zonder verder gebruik verloopt (de database laat je dan ook niet meer toe). voorlopig: de
+   * database antwoordde niet, dus dit moment is een schatting; dan op dat moment opnieuw vragen in plaats van uitloggen.
+   */
+  function zetKlok(tot: number, voorlopig = false) {
     clearTimeout(verloopKlok)
-    verloopKlok = setTimeout(() => verlopen(true), Math.max(0, Math.min(tot - Date.now(), 2 ** 31 - 1)))
+    verloopKlok = setTimeout(() => (voorlopig ? vraagOpnieuw() : verlopen(true)), Math.max(0, Math.min(tot - Date.now(), 2 ** 31 - 1)))
+  }
+  /** De database antwoordde eerder niet: nu opnieuw vragen. Zolang zij niet antwoordt, logt het scherm niet uit. */
+  async function vraagOpnieuw() {
+    if (!gebruiker.value) return
+    const gemeld = await meldActief(true)
+    if (gemeld === null) return verlopen(true)
+    zetKlok(gemeld ?? Date.now() + GEEN_ANTWOORD_MINUTEN * 60_000, gemeld === undefined)
   }
 
   /** Bij gebruik (een andere pagina, terug in dit tabblad): de database verlengt de inlog, en de klok schuift mee. */
@@ -77,11 +91,11 @@ export function useGebruiker() {
     const moment = inlogMoment(sessie.access_token)
     if (!moment) return verlopen(false)
     const gemeld = await meldActief(true)
-    if (gemeld === null) return verlopen(false)
-    // Antwoordde de database niet, dan rekent het scherm vanaf het inloggen; de database blijft de baas.
-    const tot = gemeld ?? verlooptOp(moment).getTime()
-    if (tot <= Date.now()) return verlopen(false)
-    zetKlok(tot)
+    // Antwoordde de database niet, dan rekent het scherm vanaf het inloggen en vraagt het later opnieuw; het logt dan
+    // niet uit (geldigTot in lib/inlog.ts). De database blijft de baas.
+    const tot = geldigTot(gemeld, moment, Date.now())
+    if (tot === null || tot <= Date.now()) return verlopen(false)
+    zetKlok(tot, gemeld === undefined)
     // Alleen de naam uit het profiel, zoals wie() in de database; die in het token kan iedereen zelf zetten.
     const { data } = await sb.from('profielen').select('rol, naam').eq('id', sessie.user.id).maybeSingle()
     const naam = data?.naam?.trim() || ''

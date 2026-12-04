@@ -4,6 +4,9 @@
 import type { Licht } from './types'
 import { isAfgehandeld, type Kaartje } from './overzicht'
 import { volgendeMijlpaal, type Mijlpaal } from './stoplicht'
+import { samenvoegen } from './weergave'
+import { DATUMVELDEN } from './fasen'
+import { dagenTussen, naarDatum } from './datum'
 
 /** De fasen op het scherm: de kolommen van Projecten. Leads staan er niet op. */
 export type SchermFase = 'haalbaarheid' | 'ontwikkeling' | 'uitvoering' | 'nazorg'
@@ -52,17 +55,6 @@ export const VOORINSTELLINGEN: { id: VoorinstellingId, naam: string, uitleg: str
 ]
 
 const kopie = <T>(o: T): T => JSON.parse(JSON.stringify(o))
-
-/** Neemt alleen bekende sleutels met het juiste type over: een oude of kapotte cookie breekt niets. */
-function samenvoegen(basis: Record<string, unknown>, extra: unknown): void {
-  if (!extra || typeof extra !== 'object') return
-  for (const [k, v] of Object.entries(extra as Record<string, unknown>)) {
-    if (!(k in basis)) continue
-    const b = basis[k]
-    if (b && typeof b === 'object' && v && typeof v === 'object') samenvoegen(b as Record<string, unknown>, v)
-    else if (typeof b === typeof v) basis[k] = v
-  }
-}
 
 export function leesPresentatie(bewaard: unknown): Presentatie {
   const p = kopie(PRESENTATIE_STANDAARD)
@@ -196,6 +188,19 @@ export function pasBord(aantal: number, breedte: number, hoogte: number, m: Bord
 }
 
 /**
+ * Het bord met wat buiten de top valt ("en nog 3 meer"). Past alles op één pagina, dan is dat de laatste regel van het
+ * bord. Zijn er pagina's nodig, of zou die ene regel een extra pagina kosten, dan staat het in de kop: anders kwam er
+ * een pagina met alleen die regel.
+ */
+export function bordMetMeer(aantal: number, meer: number, breedte: number, hoogte: number, m: BordMaten, minBreed: number): BordIndeling & { meerAlsRegel: boolean } {
+  if (meer > 0) {
+    const met = pasBord(aantal + 1, breedte, hoogte, m, minBreed)
+    if (met.paginas === 1) return { ...met, meerAlsRegel: true }
+  }
+  return { ...pasBord(aantal, breedte, hoogte, m, minBreed), meerAlsRegel: false }
+}
+
+/**
  * De hoogte van een regel op het bord, in pixels bij schaal 1. Bepaalt de breedte de schaal, dan blijft er hoogte
  * over: de regels worden dan wat hoger (hooguit 30 procent), in alle panelen even hoog.
  */
@@ -248,11 +253,22 @@ export function bordRijen(kaartjes: Kaartje[], nu: Date): BordRij[] {
 
 export interface SchermMijlpaal { naam: string, project: string, datum: Date, dagen: number }
 
-/** De mijlpalen van de getoonde projecten van vandaag tot en met zoveel dagen vooruit, de eerste bovenaan. */
+/**
+ * Alle harde datums van deze projecten van vandaag tot en met zoveel dagen vooruit, de eerste bovenaan. Niet alleen de
+ * mijlpaal van de fase: een oplevering over tien dagen hoort erbij, ook al is de mijlpaal van uitvoering start afbouw.
+ * Dezelfde lijst als "Komende mijlpalen" in de Maand meeting (lib/maandmeeting.ts).
+ */
 export function komendeMijlpalen(kaartjes: Kaartje[], nu: Date, vooruit = 35): SchermMijlpaal[] {
-  return bordRijen(kaartjes, nu)
-    .filter(r => r.mijlpaal && r.mijlpaal.dagen >= 0 && r.mijlpaal.dagen <= vooruit)
-    .map(r => ({ naam: r.mijlpaal!.naam, project: r.k.p.naam, datum: r.mijlpaal!.datum, dagen: r.mijlpaal!.dagen }))
+  const uit: SchermMijlpaal[] = []
+  for (const k of kaartjes) {
+    for (const d of DATUMVELDEN) {
+      const datum = naarDatum(k.p[d.veld])
+      if (!datum) continue
+      const dagen = dagenTussen(nu, datum)
+      if (dagen >= 0 && dagen <= vooruit) uit.push({ naam: d.naam, project: k.p.naam, datum, dagen })
+    }
+  }
+  return uit.sort((a, b) => a.datum.getTime() - b.datum.getTime() || a.project.localeCompare(b.project, 'nl') || a.naam.localeCompare(b.naam, 'nl'))
 }
 
 // ---------- Tijden ----------

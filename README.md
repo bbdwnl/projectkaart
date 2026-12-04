@@ -147,8 +147,9 @@ die een collega al heeft; daarna wijzigt alleen een beheerder hem (stap 5), zoda
      15 dringendste, de rest staat als "en nog 3 meer"). De keuzes blijven op dat apparaat bewaard.
 
    Zolang de presentatie open staat, ververst hij zichzelf (standaard elk half uur) en verlengt hij daarbij de inlog;
-   's nachts om 04:00 laadt hij opnieuw, zodat hij een nieuwe versie van de app meekrijgt. Valt de verbinding weg, dan
-   blijft de laatste stand staan met een melding. **Let op:** het scherm is ingelogd als `info@bbdw.nl`; wie bij het
+   's nachts om 04:00 laadt hij opnieuw, zodat hij een nieuwe versie van de app meekrijgt (alleen als de server op dat
+   moment antwoordt; anders probeert hij het elke tien minuten opnieuw). Valt de verbinding weg, dan blijft de laatste
+   stand staan met een melding. **Let op:** het scherm is ingelogd als `info@bbdw.nl`; wie bij het
    toetsenbord kan, heeft de hele app onder die naam. Zet het toetsenbord en de muis dus niet bij het scherm.
 
 ## Opbouw

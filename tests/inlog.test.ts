@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOUT_ADRES, GEEN_POGINGEN, inlogMoment, leesCode, leesPogingen, naamUitEmail, naFoutAdres, vanDomein, veiligPad, verlooptOp } from '~/lib/inlog'
+import { FOUT_ADRES, GEEN_ANTWOORD_MINUTEN, geldigTot, GEEN_POGINGEN, inlogMoment, leesCode, leesPogingen, naamUitEmail, naFoutAdres, vanDomein, veiligPad, verlooptOp } from '~/lib/inlog'
 
 /** Een access token zoals Supabase het geeft; alleen het middelste deel telt hier. */
 const token = (claims: object) => `kop.${btoa(JSON.stringify(claims)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.handtekening`
@@ -78,5 +78,22 @@ describe('inloggen met de code uit de mail', () => {
     expect(leesCode('12345678901')).toBeNull()
     expect(leesCode('12a456')).toBeNull()
     expect(leesCode('')).toBeNull()
+  })
+})
+
+describe('inlog bij het opstarten', () => {
+  const nu = Date.UTC(2026, 11, 4, 4, 0)
+  const dag = 24 * 3600 * 1000
+  it('volgt de database: verlopen is verlopen, en anders tot wanneer zij zegt', () => {
+    const oud = new Date(nu - 40 * dag)
+    expect(geldigTot(null, oud, nu)).toBeNull()
+    expect(geldigTot(nu + 5000, oud, nu)).toBe(nu + 5000)
+  })
+  it('logt niet uit als de database niet antwoordde, ook niet bij een inlog van langer dan 30 dagen geleden', () => {
+    // Het scherm op de afdeling is al 40 dagen ingelogd en steeds in gebruik; om 04:00 herlaadt het en antwoordt de database even niet.
+    const oud = new Date(nu - 40 * dag)
+    expect(geldigTot(undefined, oud, nu)).toBe(nu + GEEN_ANTWOORD_MINUTEN * 60_000)
+    const vers = new Date(nu - dag)
+    expect(geldigTot(undefined, vers, nu)).toBe(verlooptOp(vers).getTime()) // een verse inlog: gewoon vanaf het inloggen
   })
 })

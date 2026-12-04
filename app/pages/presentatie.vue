@@ -2,7 +2,8 @@
 import type { Actie, Project, Taak, Uitzondering } from '~/lib/types'
 import { kaartjesVan, KOLOMMEN, overzichtZin } from '~/lib/overzicht'
 import { vandaag } from '~/lib/datum'
-import { BORD_MATEN, BORD_MIN_BREED, bordRijen, bordRijHoogte, komendeMijlpalen, KOLOM_MATEN, MEER_HOOG, msTotHerladen, pasBord, pasKolommen, SCHERM_FASEN, schermKaartjes, topPerFase, volgendePoging } from '~/lib/presentatie'
+import { maakVerversing } from '~/lib/verversing'
+import { BORD_MATEN, BORD_MIN_BREED, bordMetMeer, bordRijen, bordRijHoogte, komendeMijlpalen, KOLOM_MATEN, MEER_HOOG, msTotHerladen, pasKolommen, SCHERM_FASEN, schermKaartjes, topPerFase } from '~/lib/presentatie'
 import { signalen } from '~/lib/signalen'
 import { actiepunten } from '~/lib/actiepunten'
 
@@ -30,37 +31,38 @@ const storing = ref<Date | null>(null)
 /** Telt elke geslaagde verversing: de weergaven bewegen dan even. */
 const tik = ref(0)
 
-let wekker: ReturnType<typeof setTimeout> | undefined
-async function ververs() {
-  clearTimeout(wekker)
-  let gelukt = false
-  try {
+/** De pagina is verlaten: wat nog onderweg is (een verzoek, het wakker houden) doet daarna niets meer. */
+let gestopt = false
+// De verversing zelf staat in lib/verversing.ts (met tests): na een fout elke minuut opnieuw, een verzoek dat blijft
+// hangen telt na een minuut als mislukt, en stoppen stopt ook een ronde die nog loopt.
+const verversing = maakVerversing({
+  haal: async () => {
     const [p, t, c, a] = await Promise.all([bron.projecten(), bron.taken(), bron.uitzonderingen(), bron.acties()])
     projecten.value = p
     taken.value = t
     catalogus.value = c
     acties.value = a
+  },
+  gelukt: () => {
+    nu.value = vandaag()
     bijgewerkt.value = new Date()
     storing.value = null
     stand.value = 'klaar'
     tik.value++
-    gelukt = true
     // De presentatie is gebruik: zo verlengt het scherm zelf de inlog van 30 dagen.
     actief()
-  } catch (e) {
+  },
+  mislukt: (e) => {
+    nu.value = vandaag()
     if (stand.value === 'klaar') storing.value ??= new Date()
     else {
       fout.value = foutTekst(e)
       stand.value = 'fout'
     }
-  }
-  nu.value = vandaag()
-  wekker = setTimeout(ververs, volgendePoging(gelukt, instellingen.value.ververs))
-}
-watch(() => instellingen.value.ververs, (minuten) => {
-  clearTimeout(wekker)
-  wekker = setTimeout(ververs, volgendePoging(true, minuten))
+  },
+  minuten: () => instellingen.value.ververs,
 })
+watch(() => instellingen.value.ververs, () => verversing.opnieuw())
 
 const kaartjes = computed(() => schermKaartjes(
   kaartjesVan(projecten.value.filter(p => KOLOMMEN.includes(p.fase)), taken.value, catalogus.value, nu.value), instellingen.value,
@@ -98,8 +100,8 @@ const kolomIndeling = computed(() => {
 // ---------- Vertrekbord: de regels, hoe groot ze kunnen zijn en of er pagina's nodig zijn ----------
 const rijen = computed(() => bordRijen(opScherm.value.getoond, nu.value))
 const meerOpBord = computed(() => fasenAan.value.reduce((a, f) => a + (opScherm.value.meer[f] ?? 0), 0))
-/** De regel "en nog 3 meer" telt mee als regel van het bord. */
-const bordIndeling = computed(() => pasBord(rijen.value.length + (meerOpBord.value ? 1 : 0), podium.breedte, podium.hoogte, BORD_MATEN, BORD_MIN_BREED[instellingen.value.details ? 'details' : 'basis']))
+/** "En nog 3 meer" is de laatste regel van het bord, of staat in de kop als er pagina's zijn (bordMetMeer). */
+const bordIndeling = computed(() => bordMetMeer(rijen.value.length, meerOpBord.value, podium.breedte, podium.hoogte, BORD_MATEN, BORD_MIN_BREED[instellingen.value.details ? 'details' : 'basis']))
 watchEffect(() => {
   schaal.value = instellingen.value.weergave === 'kolommen' ? kolomIndeling.value.schaal : bordIndeling.value.schaal
 })
@@ -141,16 +143,35 @@ function toets(e: KeyboardEvent) {
 }
 
 // ---------- Dagen achter elkaar aan ----------
-let herlaad: ReturnType<typeof setTimeout> | undefined
+let herlaadKlok: ReturnType<typeof setTimeout> | undefined
+/**
+ * 's Nachts opnieuw laden, zodat een nieuwe versie van de app meekomt. Alleen als het scherm daarna weer kan opstarten:
+ * de laatste verversing lukte en de server antwoordt. Anders staat er na het herladen een foutpagina van de browser,
+ * en die herstelt zichzelf niet. Lukt het nu niet, dan over tien minuten opnieuw.
+ */
+async function herlaad() {
+  let kan = stand.value === 'klaar' && !storing.value
+  if (kan) {
+    try { kan = (await fetch('/favicon.png', { method: 'HEAD', cache: 'no-store' })).ok } catch { kan = false }
+  }
+  if (gestopt) return
+  if (kan) location.reload()
+  else herlaadKlok = setTimeout(herlaad, 10 * 60_000)
+}
 let slot: WakeLockSentinel | null = null
 /** Het scherm wakker houden waar de browser dat kan; na een wissel van tabblad opnieuw vragen. */
 async function blijfWakker() {
   if (document.visibilityState !== 'visible') return
-  try { slot = await navigator.wakeLock?.request('screen') ?? null } catch { /* mag niet, of kan niet: dan niet */ }
+  try {
+    const nieuw = await navigator.wakeLock?.request('screen') ?? null
+    // Intussen de pagina verlaten: dan meteen weer loslaten.
+    if (gestopt) nieuw?.release().catch(() => {})
+    else slot = nieuw
+  } catch { /* mag niet, of kan niet: dan niet */ }
 }
 onMounted(() => {
-  ververs()
-  herlaad = setTimeout(() => location.reload(), msTotHerladen(new Date()))
+  verversing.start()
+  herlaadKlok = setTimeout(herlaad, msTotHerladen(new Date()))
   blijfWakker()
   volledigGewijzigd()
   document.addEventListener('visibilitychange', blijfWakker)
@@ -158,11 +179,14 @@ onMounted(() => {
   document.addEventListener('keydown', toets)
 })
 onBeforeUnmount(() => {
-  clearTimeout(wekker)
-  clearTimeout(herlaad)
+  gestopt = true
+  verversing.stop()
+  clearTimeout(herlaadKlok)
   clearTimeout(verberg)
   meter?.disconnect()
   slot?.release().catch(() => {})
+  // Ook als je de pagina verlaat met de terugknop van de browser: niet in volledig scherm op een andere pagina blijven.
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
   document.removeEventListener('visibilitychange', blijfWakker)
   document.removeEventListener('fullscreenchange', volledigGewijzigd)
   document.removeEventListener('keydown', toets)
@@ -174,14 +198,14 @@ onBeforeUnmount(() => {
     <p v-if="stand === 'laden'" class="pr-melding" aria-busy="true">Het overzicht laden…</p>
     <p v-else-if="stand === 'fout'" class="pr-melding" role="alert">
       Het overzicht kon niet laden. {{ fout }}
-      <button type="button" class="pr-knop" @click="ververs">Probeer het opnieuw</button>
+      <button type="button" class="pr-knop" @click="verversing.meteen()">Probeer het opnieuw</button>
     </p>
     <template v-else>
       <PresentatieKop :zin="zin" :klok="instellingen.klok" :bijgewerkt="bijgewerkt" :storing="storing" />
       <div class="pr-inhoud" :class="{ 'met-zijbalk': instellingen.zijbalk }">
         <div ref="podiumEl" class="pr-podium" :style="{ fontSize: `${schaal * 16}px` }">
           <PresentatieKolommen v-if="instellingen.weergave === 'kolommen'" :kaartjes="opScherm.getoond" :meer="opScherm.meer" :fasen="fasenAan" :indeling="kolomIndeling" :details="instellingen.details" :nu="nu" :tik="tik" />
-          <PresentatieBord v-else :rijen="rijen" :meer="meerOpBord" :indeling="bordIndeling" :rij-hoogte="bordRijHoogte(bordIndeling, podium.hoogte, BORD_MATEN)" :details="instellingen.details" :tik="tik" />
+          <PresentatieBord v-else :rijen="rijen" :meer="meerOpBord" :meer-als-regel="bordIndeling.meerAlsRegel" :indeling="bordIndeling" :rij-hoogte="bordRijHoogte(bordIndeling, podium.hoogte, BORD_MATEN)" :details="instellingen.details" :tik="tik" />
         </div>
         <PresentatieZijbalk v-if="instellingen.zijbalk" :mijlpalen="mijlpalen" :signalen="aandachtspunten" :acties="actiesTeLaat" :nu="nu" />
       </div>

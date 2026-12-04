@@ -11,6 +11,9 @@ describe('leesWeergave', () => {
     expect(w.tab).toBe('details')
     expect(w.taken.kolommen).toEqual({ eigenaar: true, deadline: true, akkoord: false, document: true })
   })
+  it('breekt niet op een cookie met null op de plek van een groep', () => {
+    expect(leesWeergave({ kop: null, taken: { kolommen: null }, details: 'x' })).toEqual(WEERGAVE_STANDAARD)
+  })
   it('negeert onbekende sleutels, verkeerde typen en een onbekend tabblad', () => {
     const w = leesWeergave({ tab: 'iets', kop: { stoplicht: 'nee', extra: true }, onzin: 1 })
     expect(w.tab).toBe('proces')
