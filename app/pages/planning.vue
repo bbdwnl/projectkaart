@@ -187,15 +187,15 @@ let netGesleept = 0
 /** Het project dat oplicht (tikken in plaats van slepen). */
 const gekozen = ref<string | null>(null)
 
-// ---------- waar de projecten staan: boven, rechts als lijst, of uit (per apparaat, in een cookie) ----------
+// ---------- waar de projecten staan: rechts als lijst (standaard), boven, of uit (per apparaat, in een cookie) ----------
 type Plek = 'boven' | 'rechts' | 'uit'
 const PLEKKEN: { id: Plek, naam: string, tip: string }[] = [
   { id: 'boven', naam: 'Boven', tip: 'De projecten boven het rooster' },
   { id: 'rechts', naam: 'Rechts', tip: 'De projecten rechts als lijst; links alleen de weken' },
   { id: 'uit', naam: 'Uit', tip: 'Geen projecten: alleen de planning' },
 ]
-const plekCookie = useCookie<string>('projectkaart_planning_projecten', { maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', path: '/', default: () => 'boven' })
-const plek = ref<Plek>(PLEKKEN.find(x => x.id === plekCookie.value)?.id ?? 'boven')
+const plekCookie = useCookie<string>('projectkaart_planning_projecten', { maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', path: '/', default: () => 'rechts' })
+const plek = ref<Plek>(PLEKKEN.find(x => x.id === plekCookie.value)?.id ?? 'rechts')
 watch(plek, (p) => {
   plekCookie.value = p
   if (p === 'uit') gekozen.value = null
