@@ -309,6 +309,9 @@ section.blok{padding:58px 0 0}
 .toast.fout i{background:var(--baksteen)}
 .toast-enter-from,.toast-leave-to{transform:translate(-50%,140%)}
 .toast i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--salie)}
+.toast-actie{flex:none;margin:-4px -8px -4px 6px;padding:4px 10px;border:0;border-radius:var(--rond);background:rgba(255,255,255,.14);color:var(--wit);font:inherit;font-weight:700;cursor:pointer}
+.toast-actie:hover{background:rgba(255,255,255,.26)}
+.toast-actie:focus-visible{outline:2px solid var(--wit);outline-offset:2px}
 
 footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 

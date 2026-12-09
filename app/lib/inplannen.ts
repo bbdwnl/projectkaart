@@ -182,7 +182,7 @@ export function omkeren(alle: Blok[], w: Wijziging): Wijziging {
   }
 }
 
-export function pasToe(alle: Blok[], w: Wijziging): Blok[] {
+export function metWijziging(alle: Blok[], w: Wijziging): Blok[] {
   const anders = new Set([...w.weg, ...w.bewaar.map(b => b.id)])
   return [...alle.filter(b => !anders.has(b.id)), ...w.bewaar]
 }

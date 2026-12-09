@@ -8,6 +8,7 @@ const kruimelBij = (groep: string) => (kruimel.value && route.path.startsWith('/
 const MENU = [
   { pad: '/', naam: 'Projecten', groep: 'projecten' },
   { pad: '/leads', naam: 'Acquisitie', groep: 'leads' },
+  { pad: '/planning', naam: 'Planning', groep: '' },
   { pad: '/controle', naam: 'Controle', groep: '' },
   { pad: '/maandmeeting', naam: 'Maand meeting', groep: '' },
 ]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { banen, begin, beginTekst, bezetting, botst, duur, einde, knip, metPlek, moment, omkeren, pasToe, periode, plaats, plek, ruimte, werkdag, werkdagNr } from '~/lib/inplannen'
+import { banen, begin, beginTekst, bezetting, botst, duur, einde, knip, metPlek, moment, omkeren, metWijziging, periode, plaats, plek, ruimte, werkdag, werkdagNr } from '~/lib/inplannen'
 import type { Blok } from '~/lib/types'
 
 // Week 50 van 2026: maandag 7 tot en met vrijdag 11 december; maandag 14 is de week erna.
@@ -115,9 +115,9 @@ describe('wijzigen', () => {
     const alle = [blok('a', MA, 8), blok('b', DI, 8), blok('c', WO, 8, { persoon: 'Nora' })]
     const w = plaats(alle, { persoon: 'Tess', project_id: 'p2', notitie: null, vanaf: MA, uren: 4 }, 'tussenvoegen', maakId)
     const ook = { bewaar: w.bewaar, weg: ['c'] }
-    const na = pasToe(alle, ook)
+    const na = metWijziging(alle, ook)
     expect(na.some(b => b.id === 'c')).toBe(false)
-    expect(opId(pasToe(na, omkeren(alle, ook)))).toEqual(opId(alle))
+    expect(opId(metWijziging(na, omkeren(alle, ook)))).toEqual(opId(alle))
   })
 
   it('zet overlappende blokken onder elkaar', () => {
