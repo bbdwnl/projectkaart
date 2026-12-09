@@ -124,6 +124,8 @@ export const SUBFASEN: { id: Subfase, naam: string }[] = reactive([
 
 /** Wie buddy kan zijn bij een project (uit het prototype). */
 export const BUDDIES: string[] = reactive(['Michiel', 'Benno', 'Ad', 'Jeroen', 'Peter'])
+/** Wie je inplant op Planning: de tekenaars en interieur (beslissing 56). Het MT vult de lijst onder Instellingen. */
+export const PLANMENSEN: string[] = reactive([])
 
 /** De vaste disciplines in de uitvoering, elk met één leverancier (uit het prototype). */
 export const DISCIPLINES: { id: Discipline, naam: string }[] = reactive([

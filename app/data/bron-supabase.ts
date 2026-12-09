@@ -1,7 +1,7 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 import type { Bron, InstellingRij, Luister, NieuwControlepunt, NieuweUitzondering } from './bron'
 import { BronFout } from './bron'
-import type { Actie, Adres, ProjectDiscipline, Controlepunt, Deellink, Dossierfoto, Feedback, Financien, Leverancier, LogRegel, Opmerking, Project, ProjectLeverancier, Taak, Tekening, Uitzondering } from '~/lib/types'
+import type { Actie, Adres, Blok, ProjectDiscipline, Controlepunt, Deellink, Dossierfoto, Feedback, Financien, Leverancier, LogRegel, Opmerking, Project, ProjectLeverancier, Taak, Tekening, Uitzondering } from '~/lib/types'
 import { fotoPad } from '~/lib/controle'
 import type { ExternAntwoord } from '~/lib/deellink'
 
@@ -250,6 +250,22 @@ export function maakSupabaseBron(sb: SupabaseClient): Bron {
     async verwijderActie(id) {
       const res = await sb.from('acties').delete().eq('id', id)
       if (res.error) uitkomst(res, 'de actie weghalen')
+    },
+    async planning(van, tot) {
+      // In stukken van 1000: zoveel geeft de database per keer.
+      const uit: Blok[] = []
+      for (let i = 0; ; i += 1000) {
+        const deel = uitkomst(await sb.from('planning').select('*').gte('tot', van).lte('van', tot)
+          .order('van').order('id').range(i, i + 999), 'de planning laden') as Blok[]
+        uit.push(...deel)
+        if (deel.length < 1000) return uit
+      }
+    },
+    async wijzigPlanning({ bewaar, weg }) {
+      // In één keer (planning_wijzigen): lukt een deel niet, dan blijft alles zoals het was.
+      const velden = bewaar.map(({ id, persoon, project_id, van, van_uur, uren, notitie }) => ({ id, persoon, project_id, van, van_uur, uren, notitie }))
+      const res = await sb.rpc('planning_wijzigen', { bewaar: velden, weg })
+      if (res.error) uitkomst(res, 'de planning opslaan')
     },
     async adressen() {
       return uitkomst(await sb.from('adressen').select('naam, email').order('naam'), 'de e-mailadressen laden') as Adres[]

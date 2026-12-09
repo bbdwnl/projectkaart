@@ -1,0 +1,133 @@
+# Planning: ontwerp
+
+Stand 09-12-2026. Een nieuwe pagina met een eigen tabel in de database.
+
+## Waarom
+
+Benno verdeelt het werk van de tekenaars en interieur (vier mensen) over de projecten. Nu staat dat nergens in de app.
+Hij wil met een paar handelingen zien wie wanneer vrij is, een project op een dag, dagdeel of een aantal uren aan iemand
+koppelen, en dat de mensen zelf zien wanneer ze aan welk project werken. Het moet heel makkelijk zijn: slepen en
+loslaten, en het overzicht ziet eruit als de andere planningsschermen.
+
+## Wat de opdrachtgever vroeg
+
+- Een planningstool voor vier personen (tekenaars en interieur).
+- Bovenin de projecten, te filteren en te sorteren; een project sleep je naar een persoon.
+- Bij het loslaten kies je hoeveel dagdelen of uren; die komen achter elkaar te staan.
+- In het overzicht versleep je ingeplande uren.
+- Een gereedschapsbalk met een schaartje om een lang blok in tweeën te knippen.
+- Valt het werk op een moment dat al bezet is, dan kies je **in hetzelfde venster** tussen invullen en tussenvoegen
+  (keuze gebruiker 09-12-2026).
+
+## Doelen
+
+- Inplannen in drie handelingen: slepen, aantal kiezen, Inplannen.
+- In één blik: per persoon wat hij de komende weken doet en hoeveel tijd er nog vrij is.
+- Elke handeling is terug te draaien (Ongedaan maken).
+
+## Wat het niet is
+
+- Geen urenregistratie: dit is wat gepland is, niet wat gemaakt is.
+- Geen koppeling met de taken of deadlines van de kaart.
+- Geen feestdagen of roosters per persoon: een werkdag is maandag tot en met vrijdag, 8 uur.
+- Op de telefoon alleen kijken.
+
+## Wat het bederft, ook als het werkt
+
+- Werk dat ongemerkt verschuift: tussenvoegen gebeurt alleen als je dat in het venster kiest, en het venster zegt
+  vooraf wat er opschuift.
+- Een planning die niet klopt met wat een ander net wijzigde: de pagina werkt live bij.
+
+## Aanpakken
+
+1. **Eigen tijdas in werkuren** (gekozen). Een blok is een begin (dag en uur) en een aantal uren; het loopt door over
+   werkdagen en slaat het weekend over. Eén blok van drie dagen is één balk die je in één keer versleept of knipt.
+2. Een vast rooster van dagdelen (een vakje per ochtend en middag). Afgevallen: uren kunnen dan niet, en een lang blok
+   is een reeks losse vakjes; knippen heeft dan geen betekenis.
+3. Een agenda-bibliotheek. Afgevallen: past niet bij de opmaak van de app en levert alleen een kalender, niet het
+   slepen vanuit de projecten met invullen en tussenvoegen.
+
+## Het ontwerp
+
+### Tijd
+
+- Een werkdag is 8 uur: ochtend 8:00–12:00 (4 uur), middag 13:00–17:00 (4 uur). Een dagdeel is 4 uur.
+- Alles rekent in werkuren vanaf een vaste maandag: `moment = werkdag × 8 + uur`. Zaterdag en zondag bestaan op de as
+  niet; een blok van vrijdagmiddag 4 uur + 4 uur loopt door naar maandagochtend.
+- In de database: `van` (een werkdag), `van_uur` (0–7), `uren` (≥ 1) en `tot` (de laatste werkdag, rekent de database
+  uit), zodat een periode op te vragen is.
+
+### De pagina `/planning`
+
+Menu-item **Planning**, tussen Acquisitie en Controle. Iedereen met een inlog ziet het overzicht; **plannen doet het MT**
+(Benno, Ad, Stefan), op een scherm van minstens 900px breed.
+
+```
+Projecten  [Zoek]  Fase: Alle · Lead · Haalb. · Ontw. · Uitv. · Nazorg   Sorteer: Fase ▾
+  ▢ Afwezig  ▢ P20038 Lochem 24u  ▢ P23028 Leersum  ▢ …                      ← slepen
+[✋ Verplaatsen] [✂ Knippen] [⌫ Weghalen]  [↶ Ongedaan maken]   ‹  Deze week  ›   1 · 2 · 4 weken
+              week 50                                     week 51
+              ma 7   di 8   wo 9   do 10  vr 11           ma 14 …
+Tekenaar 1    ████ Lochem 12u ████  ▒ Oss 4u
+ 32 van 80 u
+Interieur     ░░░ Leersum 2 dagen ░░░░░
+```
+
+- **Projecten**: de projecten die niet afgehandeld zijn (ook leads), met een stip in de kleur van de fase, het nummer,
+  de naam en hoeveel uur er in de weken in beeld gepland staat. Zoeken op naam, nummer of plaats; filter op fase; sorteren op
+  fase, naam, nummer of laatst ingepland. Vooraan **Afwezig** (vakantie, vrij, ziek).
+- **Rijen**: de mensen uit Instellingen → Mensen → Planning, in die volgorde. Wie niet meer in de lijst staat maar nog
+  blokken in beeld heeft, staat eronder. Je eigen rij (op voornaam) is gemarkeerd. Links per persoon: geplande uren van
+  de beschikbare uren in beeld (afwezig telt niet als beschikbaar), met een dunne balk.
+- **Tijd**: 1, 2 of 4 weken, maandag tot en met vrijdag; vorige, deze week, volgende. Dagen met een fijne lijn tussen
+  ochtend en middag; vandaag gemarkeerd. Week en aantal weken staan in de adresbalk.
+- **Blokken**: een kaartje met de naam van het project en de duur ("12u"), links een streep in de kleur van de fase;
+  afwezig gearceerd grijs. Een blok dat buiten beeld doorloopt, heeft daar een rechte kant. Overlappen er blokken (twee
+  mensen plannen tegelijk), dan staan ze onder elkaar en wordt de rij hoger.
+
+### Inplannen
+
+- Sleep een project (of Afwezig) naar een rij en laat los. Tijdens het slepen zie je waar het begint (op het begin van
+  een dagdeel). Zonder slepen kan ook: tik op een project (het licht op) en daarna op een plek in een rij.
+- Het venster **{project} inplannen** vraagt:
+  - **Hoeveel**: een getal met uren · dagdelen · dagen, en snelknoppen 1 dagdeel, 1 dag, 2 dagen, 3 dagen, 1 week.
+    Standaard het aantal van de vorige keer (eerst 1 dag).
+  - **Wie** en **begint** (datum en uur), al ingevuld met waar je losliet.
+  - **Wat**: een korte notitie, optioneel ("VO-tekeningen").
+  - Heeft die persoon dan al werk: **Invullen** (het nieuwe werk vult de eerste vrije uren vanaf dat moment; wat er
+    staat blijft liggen) of **Tussenvoegen** (het nieuwe werk begint precies daar; wat in de weg staat schuift op tot
+    het past, afwezig schuift nooit). Invullen staat voorgekozen. Onder elke keuze staat wat er gebeurt ("loopt van
+    di ochtend t/m do middag, in 2 stukken" / "3 blokken schuiven op, het laatste tot vr 18 dec").
+  - Zonder botsing alleen: "Loopt van di 8 dec ochtend t/m do 10 dec middag". Staat alleen afwezigheid in de weg, dan
+    is er niets om op te schuiven: geen keuze, wel "Sanne is dan afwezig." voor de zin.
+
+### Wijzigen
+
+Gereedschapsbalk met drie standen (Escape gaat terug naar Verplaatsen):
+
+- **Verplaatsen** (standaard): sleep een blok naar een ander moment of iemand anders (op hele uren). Is daar plek, dan
+  verplaatst het meteen; botst het, dan opent het venster met invullen of tussenvoegen. Sleep de rechterkant om het
+  korter of langer te maken (tot het volgende blok). Klik op een blok: het venster met wie, begint, hoeveel, wat,
+  Weghalen en Naar de kaart. Is er een project gekozen (getikt), dan plant een tik op een blok daar in.
+- **Knippen**: een lijn volgt de muis op hele uren binnen het blok; klik en het blok is twee blokken (met een tik: op
+  het hele uur het dichtst bij de vinger).
+- **Weghalen**: klik op een blok en het is weg.
+
+Na elke wijziging een melding met **Ongedaan maken**; ook de knop in de balk en ⌘Z / Ctrl+Z draaien de laatste
+wijzigingen één voor één terug.
+
+### Wie wat mag
+
+- Lezen: iedere medewerker (`is_medewerker()`); wijzigen, toevoegen, weghalen: alleen het MT (`is_mt()`), in RLS.
+- Wie het laatst wijzigde en wanneer vult de database in.
+- Voor wie niet plant: geen projectenbalk en geen gereedschap; een klik op een blok toont de gegevens en Naar de kaart.
+
+### Mijn keuzes (niet met de opdrachtgever besproken)
+
+- Dag 8 uur, ochtend 8–12, middag 13–17; geen feestdagen.
+- Plannen alleen voor het MT en alleen op een breed scherm.
+- **Afwezig** als eigen blok, zodat vrije tijd klopt.
+- Nieuw werk springt naar het begin van een dagdeel; verplaatsen, rekken en knippen op hele uren.
+- De mensen staan in een nieuwe lijst onder Instellingen → Mensen (leeg tot het MT hem vult).
+- Live bijwerken, de melding met Ongedaan maken, en de eigen rij gemarkeerd.
+- Een wijziging gaat in één keer naar de database (functie planning_wijzigen): half verschoven kan niet.

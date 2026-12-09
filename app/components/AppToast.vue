@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { melding } = useToast()
+const { melding, kies } = useToast()
 </script>
 
 <template>
@@ -7,6 +7,7 @@ const { melding } = useToast()
     <Transition name="toast">
       <div v-if="melding" :key="melding.id" class="toast" :class="melding.soort" role="status">
         <i /><span>{{ melding.tekst }}</span>
+        <button v-if="melding.actie" type="button" class="toast-actie" @click="kies">{{ melding.actie.naam }}</button>
       </div>
     </Transition>
   </div>

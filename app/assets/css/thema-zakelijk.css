@@ -300,6 +300,19 @@
   & .dossier-groot-titel{font-weight:600}
   & .foto-fab{width:52px;height:52px;border-radius:var(--radius-l);bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px)}
 
+  /* Planning (beslissing 56) */
+  & .ip-projecten{padding:10px 12px;margin-top:16px}
+  & .ip-project{height:26px;padding:0 10px 0 8px;border:var(--rand-sterk);font-size:12.5px}
+  & .ip-project b,& .ip-dag b,& .ip-blok b,& .ip-lbl b{font-weight:600}
+  & .ip-project.gekozen{border-color:var(--zwart)}
+  & .ip-rooster{--ip-blok:26px}
+  & .ip-blok{border:var(--rand-sterk);box-shadow:inset 3px 0 0 var(--fase);font-size:12px}
+  & .ip-blok.afwezig{box-shadow:none}
+  & .ip-dag,& .ip-vak{border-left-color:var(--lijn)}
+  & .ip-dag.maandag,& .ip-vak.maandag{border-left-color:#b9bfb9}
+  & .ip-vak.vandaag{background-color:var(--tint-nu)}
+  & .ip-manier label{border:var(--rand-sterk)}
+
   @media (max-width:760px){
     & .wrap{padding:0 16px}
     & .feedback-knop{width:40px;height:40px;padding:0}

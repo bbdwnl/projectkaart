@@ -152,6 +152,10 @@ die een collega al heeft; daarna wijzigt alleen een beheerder hem (stap 5), zoda
    stand staan met een melding. **Let op:** het scherm is ingelogd als `info@bbdw.nl`; wie bij het
    toetsenbord kan, heeft de hele app onder die naam. Zet het toetsenbord en de muis dus niet bij het scherm.
 
+9. **Planning (beslissing 56).** Eerst de migratie `20261209120000_planning.sql` (`supabase db push`), dan de app
+   deployen. Daarna zet iemand van het MT onder Instellingen → Mensen bij **Planning** de namen van de tekenaars en
+   interieur, in de volgorde van de rijen. Op `/planning` sleept het MT projecten naar mensen; de rest kijkt mee.
+
 ## Opbouw
 
 | Map | Wat |
@@ -159,7 +163,7 @@ die een collega al heeft; daarna wijzigt alleen een beheerder hem (stap 5), zoda
 | `app/lib/` | De regels, zonder Nuxt: fasen, standaardtaken, deadlines en stoplicht, standzin, uitzonderingen, weergave. Getest in `tests/`. |
 | `app/data/` | De bron (`bron.ts`, uitgevoerd in `bron-supabase.ts`) en de startgegevens uit het prototype (`projecten.json`, voor `seed.sql`). |
 | `app/composables/useProjectkaart.ts` | Alles van één projectkaart: laden, stoplicht per fase, wijzigen (direct op het scherm, terug bij een fout). |
-| `app/components/` | `kaart/` (kop, stoplicht, tabbladen, weergave), `taken/`, `proces/`, `details/`. |
+| `app/components/` | `kaart/` (kop, stoplicht, tabbladen, weergave), `taken/`, `proces/`, `details/`, `inplannen/` (Planning; het rekenwerk staat in `app/lib/inplannen.ts`). |
 | `supabase/migrations/` | Schema, rechten (RLS), triggers voor aftekenen en het logboek. |
 | `server/utils/koppen.ts`, `server/plugins/koppen.ts` | De beveiligingskoppen (CSP, HSTS, geen frames) voor elk antwoord, en per pagina de CSP met de hashes van de scripts die Nuxt erin zet, zonder `x-powered-by`. Getest in `tests/koppen.test.ts`. |
 | `server/mcp/`, `server/api/mcp.ts`, `server/api/oauth/` | De MCP-server voor Copilot: het protocol, het gereedschap (op de Bron en de regels uit `app/lib`) en de regels van OAuth. De stappen van OAuth staan in `server/utils/oauth.ts`, de sessie per koppeling in `server/utils/copilot.ts`, de toestemmingspagina in `app/pages/koppelen.vue`. Getest in `tests/copilot.test.ts`. |

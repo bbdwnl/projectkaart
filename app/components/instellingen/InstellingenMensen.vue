@@ -3,7 +3,7 @@ import { ROLLEN } from '~/lib/fasen'
 import { ROL_IDS } from '~/lib/instellingen'
 
 // Wie welke rol kan hebben (de keuzes in de chip op de kaart, bij een nieuw project en onder Details), wie eigenaar
-// van een taak of actiehouder kan zijn, en wie buddy kan zijn.
+// van een taak of actiehouder kan zijn, wie buddy kan zijn, en wie je inplant onder Planning.
 const { concept, gewijzigd, bezig, isMt, opgeslagen, opslaan, standaardTerug, herstel } = useInstellingBewerken('mensen')
 </script>
 
@@ -29,6 +29,11 @@ const { concept, gewijzigd, bezig, isMt, opgeslagen, opslaan, standaardTerug, he
         <span class="tab">Buddy</span>
         <p class="klein">Kijkt mee op een project; telt niet mee in het planningsoverzicht.</p>
         <InstellingenNamen v-model="concept.buddies" label="Buddy" />
+      </div>
+      <div class="kaart inst-kaart">
+        <span class="tab">Planning</span>
+        <p class="klein">Wie je inplant onder Planning: de tekenaars en interieur, in deze volgorde. De planning hangt aan de naam: hernoem je iemand, dan blijft wat er al stond onder de oude naam.</p>
+        <InstellingenNamen v-model="concept.planning" label="Planning" voorbeeld="Naam" />
       </div>
     </fieldset>
     <InstellingenOpslaan :gewijzigd="gewijzigd" :bezig="bezig" :is-mt="isMt" :opgeslagen="opgeslagen" @opslaan="opslaan" @herstel="herstel" @standaard="standaardTerug" />

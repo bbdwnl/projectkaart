@@ -39,6 +39,12 @@ describe('instellingen', () => {
     expect(m.eigenaren).toEqual(standaard().mensen.eigenaren)
   })
 
+  it('heeft voor Planning standaard nog niemand, en neemt de namen uit de rij gecontroleerd over', () => {
+    expect(standaard().mensen.planning).toEqual([])
+    expect(lees('mensen', { buddies: [] }).planning).toEqual([])
+    expect(lees('mensen', { planning: [' Tess ', 'tess', 'Nora', ''] }).planning).toEqual(['Tess', 'Nora'])
+  })
+
   it('valt terug op de standaard bij een rij die niet klopt', () => {
     expect(lees('labels', 'kapot')).toEqual(standaard().labels)
     expect(lees('takenpakket', { lead: 'geen lijst' }).lead).toEqual(standaard().takenpakket.lead)
