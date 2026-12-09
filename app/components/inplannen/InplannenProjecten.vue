@@ -3,9 +3,9 @@ import type { Blok, Fase, Project } from '~/lib/types'
 import { FASEN, faseKleur } from '~/lib/fasen'
 import { begin, einde } from '~/lib/inplannen'
 
-// Bovenaan Planning: de projecten om in te plannen, te zoeken, te filteren op fase en te sorteren. Een project sleep je
-// naar iemand (de pagina doet het slepen); tik je erop zonder te slepen, dan licht het op en tik je daarna op een plek.
-// Vooraan Afwezig, voor vakantie en vrije dagen.
+// De projecten om in te plannen op Planning, te zoeken, te filteren op fase en te sorteren: boven het rooster als
+// blokjes, of rechts ernaast als lijst (staand). Een project sleep je naar iemand (de pagina doet het slepen); tik je erop
+// zonder te slepen, dan licht het op en tik je daarna op een plek. Vooraan Afwezig, voor vakantie en vrije dagen.
 const props = defineProps<{
   projecten: Project[]
   /** De blokken in beeld: hoeveel uur elk project daarin heeft, en wat het laatst is ingepland. */
@@ -14,6 +14,8 @@ const props = defineProps<{
   tot: number
   /** Het opgelichte project ('afwezig' of een id), of null. */
   gekozen: string | null
+  /** Rechts naast het rooster: een smalle lijst, met fase en sorteren als keuzelijst. */
+  staand?: boolean
 }>()
 const emit = defineEmits<{ pak: [e: PointerEvent, sleutel: string], kies: [sleutel: string] }>()
 
@@ -65,15 +67,21 @@ const toets = (e: MouseEvent, sleutel: string) => { if (e.detail === 0) emit('ki
 </script>
 
 <template>
-  <section class="ip-projecten" aria-label="Projecten om in te plannen">
+  <section class="ip-projecten" :class="{ staand }" aria-label="Projecten om in te plannen">
     <div class="ip-projecten-kop">
       <div class="ip-projecten-titel">
         <span class="label">Projecten</span>
-        <small>Sleep een project naar iemand, of tik erop en daarna op een plek.</small>
+        <small>{{ staand ? 'Sleep naar iemand, of tik en kies een plek.' : 'Sleep een project naar iemand, of tik erop en daarna op een plek.' }}</small>
       </div>
       <div class="ip-projecten-filters">
-        <input v-model="zoek" class="veld ip-zoek" type="search" placeholder="Zoek op naam, nummer of plaats" aria-label="Zoek een project">
-        <div class="seg" role="group" aria-label="Fase">
+        <input v-model="zoek" class="veld ip-zoek" type="search" :placeholder="staand ? 'Zoek een project' : 'Zoek op naam, nummer of plaats'" aria-label="Zoek een project op naam, nummer of plaats">
+        <label v-if="staand" class="ip-sorteer"><span class="label">Fase</span>
+          <select v-model="fase" class="veld">
+            <option value="alle">Alle ({{ lopend.length }})</option>
+            <option v-for="f in fasen" :key="f.id" :value="f.id">{{ f.naam }} ({{ f.aantal }})</option>
+          </select>
+        </label>
+        <div v-else class="seg" role="group" aria-label="Fase">
           <button type="button" :aria-pressed="fase === 'alle'" @click="fase = 'alle'">Alle</button>
           <button v-for="f in fasen" :key="f.id" type="button" :aria-pressed="fase === f.id" @click="fase = f.id"><i class="fase-stip" :style="{ background: faseKleur(f.id) }" aria-hidden="true" />{{ f.naam }} <span class="n">{{ f.aantal }}</span></button>
         </div>

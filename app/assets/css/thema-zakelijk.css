@@ -302,6 +302,7 @@
 
   /* Planning (beslissing 56) */
   & .ip-projecten{padding:10px 12px;margin-top:16px}
+  & .ip-projecten.staand{margin:0;top:60px;max-height:calc(100vh - 140px)}
   & .ip-project{height:26px;padding:0 10px 0 8px;border:var(--rand-sterk);font-size:12.5px}
   & .ip-project b,& .ip-dag b,& .ip-blok b,& .ip-lbl b{font-weight:600}
   & .ip-project.gekozen{border-color:var(--zwart)}

@@ -186,6 +186,20 @@ let vanaf = { x: 0, y: 0 }
 let netGesleept = 0
 /** Het project dat oplicht (tikken in plaats van slepen). */
 const gekozen = ref<string | null>(null)
+
+// ---------- waar de projecten staan: boven, rechts als lijst, of uit (per apparaat, in een cookie) ----------
+type Plek = 'boven' | 'rechts' | 'uit'
+const PLEKKEN: { id: Plek, naam: string, tip: string }[] = [
+  { id: 'boven', naam: 'Boven', tip: 'De projecten boven het rooster' },
+  { id: 'rechts', naam: 'Rechts', tip: 'De projecten rechts als lijst; links alleen de weken' },
+  { id: 'uit', naam: 'Uit', tip: 'Geen projecten: alleen de planning' },
+]
+const plekCookie = useCookie<string>('projectkaart_planning_projecten', { maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', path: '/', default: () => 'boven' })
+const plek = ref<Plek>(PLEKKEN.find(x => x.id === plekCookie.value)?.id ?? 'boven')
+watch(plek, (p) => {
+  plekCookie.value = p
+  if (p === 'uit') gekozen.value = null
+})
 const vorigeUren = useState<{ aantal: number, eenheid: 'uren' | 'dagdelen' | 'dagen' }>('planning-aantal', () => ({ aantal: 1, eenheid: 'dagen' }))
 const voorbeeldUren = computed(() => vorigeUren.value.aantal * { uren: 1, dagdelen: UREN_PER_DAGDEEL, dagen: UREN_PER_DAG }[vorigeUren.value.eenheid])
 
@@ -343,10 +357,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
 
     <div v-if="stand === 'laden'" class="laden" aria-busy="true"><span class="laden-regel" /><span class="laden-regel" /></div>
     <div v-else-if="stand === 'fout'" class="leeg-staat">{{ fout }} <button type="button" class="link" @click="laad()">Probeer het opnieuw</button></div>
-    <template v-else>
+    <div v-else class="ip-werk" :class="bewerken ? `ip-${plek}` : ''">
       <InplannenProjecten
-        v-if="bewerken" :projecten="projecten" :blokken="blokken" :van="van" :tot="tot" :gekozen="gekozen"
-        @pak="pakProject" @kies="kies"
+        v-if="bewerken" v-show="plek !== 'uit'" :projecten="projecten" :blokken="blokken" :van="van" :tot="tot" :gekozen="gekozen"
+        :staand="plek === 'rechts'" @pak="pakProject" @kies="kies"
       />
 
       <div class="ip-balk">
@@ -363,6 +377,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
             Ongedaan maken
           </button>
+          <div class="ip-plek">
+            <span class="label">Projecten</span>
+            <div class="seg" role="group" aria-label="Waar de projecten staan">
+              <button v-for="x in PLEKKEN" :key="x.id" type="button" :aria-pressed="plek === x.id" :title="x.tip" @click="plek = x.id">{{ x.naam }}</button>
+            </div>
+          </div>
         </template>
         <div class="ip-navigatie">
           <button type="button" class="knop klein" aria-label="Week eerder" title="Week eerder" @click="eerste -= 5">‹</button>
@@ -389,7 +409,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
         :gereedschap="gereedschap" :bewerken="bewerken" :voorbeeld="voorbeeld" :gesleept="actief && sleep && sleep.soort !== 'nieuw' ? sleep.blok.id : null"
         :kiezen="bewerken && !!gekozen" @pak="pakBlok" @klik="klikBlok" @leeg="klikLeeg"
       />
-    </template>
+    </div>
 
     <div v-if="spook" class="ip-spook" :style="{ left: `${muis.x + 14}px`, top: `${muis.y + 14}px` }" aria-hidden="true">{{ spook }}</div>
     <InplannenVenster :open="open" :blokken="blokken" :projecten="perId" :mensen="rijen.map(r => r.naam)" :bewerken="bewerken" :bereik="geladen" @klaar="klaar" @sluit="open = null" />
