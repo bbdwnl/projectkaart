@@ -311,3 +311,24 @@ export interface Adres {
   naam: string
   email: string | null
 }
+
+/**
+ * Een blok op Planning (beslissing 56): iemand werkt vanaf een werkdag en een uur een aantal werkuren aan een project.
+ * Zonder project is het afwezig (vakantie, vrij). tot is de laatste werkdag waar het blok op valt; die rekent de database
+ * uit. Wie het laatst wijzigde en wanneer vult de database in.
+ */
+export interface Blok {
+  id: string
+  persoon: string
+  project_id: string | null
+  van: IsoDatum
+  /** 0 tot en met 7: het werkuur van de dag waarin het blok begint (0 = 8:00, 4 = 13:00). */
+  van_uur: number
+  uren: number
+  tot: IsoDatum
+  notitie: string | null
+  gewijzigd_door?: string | null
+  gewijzigd_op?: string | null
+}
+/** Wat de app opslaat; tot en wie en wanneer vult de database in. */
+export type BlokInvoer = Pick<Blok, 'id' | 'persoon' | 'project_id' | 'van' | 'van_uur' | 'uren' | 'notitie'>
