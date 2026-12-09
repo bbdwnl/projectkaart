@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { banen, begin, beginTekst, bezetting, botst, duur, einde, knip, metPlek, moment, omkeren, metWijziging, periode, plaats, plek, ruimte, werkdag, werkdagNr } from '~/lib/inplannen'
+import { banen, maandagVan, weekNr, begin, beginTekst, bezetting, botst, duur, einde, knip, metPlek, moment, omkeren, metWijziging, periode, plaats, plek, ruimte, werkdag, werkdagNr } from '~/lib/inplannen'
 import type { Blok } from '~/lib/types'
 
 // Week 50 van 2026: maandag 7 tot en met vrijdag 11 december; maandag 14 is de week erna.
@@ -132,6 +132,11 @@ describe('wijzigen', () => {
 })
 
 describe('in woorden', () => {
+  it('geeft het weeknummer zoals in de agenda, en de maandag van de week', () => {
+    expect([weekNr(new Date(2026, 11, 7)), weekNr(new Date(2027, 0, 1)), weekNr(new Date(2027, 0, 4)), weekNr(new Date(2026, 0, 1))]).toEqual([50, 53, 1, 1])
+    expect(werkdag(maandagVan(werkdagNr(new Date(2026, 11, 10))))).toEqual(new Date(2026, 11, 7))
+  })
+
   it('noemt de duur in dagen, dagdelen of uren', () => {
     expect([8, 16, 4, 12, 1, 5].map(duur)).toEqual(['1 dag', '2 dagen', '1 dagdeel', '3 dagdelen', '1 uur', '5 uur'])
   })

@@ -1,0 +1,353 @@
+<script setup lang="ts">
+import type { Blok, Project } from '~/lib/types'
+import { PLANMENSEN } from '~/lib/fasen'
+import { naarDatum, naarIso, plusDagen, vandaag } from '~/lib/datum'
+import { voornaam } from '~/lib/overzicht'
+import { begin, beginTekst, bezetting, botst, dagTekst, duur, knip, maandagVan, metPlek, metWijziging, omkeren, plaats, ruimte, UREN_PER_DAG, UREN_PER_DAGDEEL, werkdag, werkdagNr, type Wijziging } from '~/lib/inplannen'
+import type { Gereedschap, Rij, Voorbeeld } from '~/components/inplannen/InplannenRooster.vue'
+import type { Open } from '~/components/inplannen/InplannenVenster.vue'
+
+// Planning (beslissing 56): wie van de tekenaars en interieur wanneer aan welk project werkt. Het MT sleept een project
+// naar iemand en kiest in het venster hoeveel; in het rooster versleep, rek, knip en haal je blokken weg. Elke
+// wijziging staat meteen op het scherm, gaat dan naar de database, en is terug te draaien (Ongedaan maken, ⌘Z).
+// Iedereen kijkt mee; wat een ander wijzigt, verschijnt vanzelf.
+useHead({ title: 'Planning · Projectkaart' })
+const bron = useBron()
+const { gebruiker } = useGebruiker()
+const { toon } = useToast()
+const route = useRoute()
+const router = useRouter()
+const nu = vandaag()
+
+const stand = ref<'laden' | 'klaar' | 'fout'>('laden')
+const fout = ref('')
+const projecten = ref<Project[]>([])
+const blokken = ref<Blok[]>([])
+const perId = computed(() => new Map(projecten.value.map(p => [p.id, p])))
+
+// ---------- de periode, in de adresbalk ----------
+const WEKEN = [1, 2, 4] as const
+const weken = computed<number>({
+  get: () => WEKEN.find(w => w === Number(route.query.weken)) ?? 2,
+  set: w => zetQuery({ weken: w === 2 ? undefined : String(w) }),
+})
+const dezeWeek = maandagVan(werkdagNr(nu))
+const eerste = computed<number>({
+  get: () => {
+    const d = naarDatum(typeof route.query.week === 'string' ? route.query.week : null)
+    return d ? maandagVan(werkdagNr(d)) : dezeWeek
+  },
+  set: nr => zetQuery({ week: nr === dezeWeek ? undefined : naarIso(werkdag(nr)) }),
+})
+function zetQuery(q: Record<string, string | undefined>) {
+  const nieuw = { ...route.query, ...q }
+  for (const k of Object.keys(nieuw)) if (nieuw[k] === undefined) delete nieuw[k]
+  router.replace({ query: nieuw })
+}
+const dagen = computed(() => weken.value * 5)
+const van = computed(() => eerste.value * UREN_PER_DAG)
+const tot = computed(() => (eerste.value + dagen.value) * UREN_PER_DAG)
+
+// ---------- laden en live ----------
+let laadNr = 0
+async function laad(stil = false) {
+  const nr = ++laadNr
+  if (!stil) stand.value = 'laden'
+  try {
+    // Tot een jaar vooruit: tussenvoegen kan werk ver buiten beeld opschuiven.
+    const [p, b] = await Promise.all([
+      bron.projecten(),
+      bron.planning(naarIso(werkdag(eerste.value)), naarIso(plusDagen(werkdag(eerste.value + dagen.value), 366))),
+    ])
+    if (nr !== laadNr) return
+    projecten.value = p
+    blokken.value = b
+    stand.value = 'klaar'
+  } catch (e) {
+    if (stil || nr !== laadNr) return
+    fout.value = foutTekst(e)
+    stand.value = 'fout'
+  }
+}
+watch([eerste, weken], () => laad(stand.value === 'klaar'), { immediate: true })
+useLive(() => (stand.value === 'klaar' ? [{ tabel: 'planning' }, { tabel: 'projecten' }] : null), () => laad(true))
+
+// ---------- wie ----------
+const breed = ref(true)
+onMounted(() => {
+  const mq = window.matchMedia('(min-width: 900px)')
+  breed.value = mq.matches
+  mq.addEventListener('change', e => (breed.value = e.matches))
+})
+const isMt = computed(() => !!gebruiker.value?.isMt)
+const bewerken = computed(() => isMt.value && breed.value)
+const ikBen = (naam: string) => {
+  const ik = voornaam(gebruiker.value?.naam)?.toLowerCase()
+  return !!ik && voornaam(naam)?.toLowerCase() === ik
+}
+const rijen = computed<Rij[]>(() => {
+  const namen = [...PLANMENSEN]
+  for (const b of blokken.value) {
+    if (!namen.includes(b.persoon) && b.persoon && begin(b) < tot.value && begin(b) + b.uren > van.value) namen.push(b.persoon)
+  }
+  return namen.map(n => ({ naam: n, oud: !PLANMENSEN.includes(n), ik: ikBen(n) }))
+})
+const zin = computed(() => {
+  const t = rijen.value.filter(r => !r.oud).map(r => bezetting(blokken.value, r.naam, van.value, tot.value))
+  const gepland = t.reduce((s, x) => s + x.gepland, 0)
+  const vrij = t.reduce((s, x) => s + Math.max(0, x.beschikbaar - x.gepland), 0)
+  return `${dagTekst(werkdag(eerste.value))} t/m ${dagTekst(werkdag(eerste.value + dagen.value - 1))}: ${gepland} uur gepland, ${vrij} uur nog vrij.`
+})
+
+// ---------- wijzigen en ongedaan maken ----------
+const terug = ref<{ w: Wijziging, wat: string }[]>([])
+async function voerUit(w: Wijziging, wat: string, ongedaan = false) {
+  if (!w.bewaar.length && !w.weg.length) return
+  const omkering = omkeren(blokken.value, w)
+  blokken.value = metWijziging(blokken.value, w)
+  try {
+    await bron.wijzigPlanning(w)
+    if (ongedaan) return toon(`Ongedaan gemaakt: ${wat}`)
+    terug.value = [...terug.value.slice(-29), { w: omkering, wat }]
+    toon(wat, 'ok', undefined, { naam: 'Ongedaan maken', doe: maakOngedaan })
+  } catch (e) {
+    blokken.value = metWijziging(blokken.value, omkering)
+    toon(foutTekst(e), 'fout')
+    laad(true)
+  }
+}
+function maakOngedaan() {
+  const laatste = terug.value.at(-1)
+  if (!laatste) return
+  terug.value = terug.value.slice(0, -1)
+  voerUit(laatste.w, laatste.wat, true)
+}
+const naamVan = (b: Pick<Blok, 'project_id'>) => (b.project_id ? perId.value.get(b.project_id)?.naam ?? 'Onbekend project' : 'Afwezig')
+
+// ---------- gereedschap ----------
+const gereedschap = ref<Gereedschap>('verplaatsen')
+const GEREEDSCHAP: { id: Gereedschap, naam: string, tip: string }[] = [
+  { id: 'verplaatsen', naam: 'Verplaatsen', tip: 'Sleep een blok naar een ander moment of iemand anders; de rechterkant maakt het korter of langer. Klik voor meer.' },
+  { id: 'knippen', naam: 'Knippen', tip: 'Klik op een blok waar het in tweeën moet.' },
+  { id: 'weghalen', naam: 'Weghalen', tip: 'Klik op een blok om het weg te halen.' },
+]
+const tip = computed(() => (gekozen.value
+  ? `Tik op een plek in een rij om ${gekozen.value === 'afwezig' ? 'afwezig' : perId.value.get(gekozen.value)?.naam} in te plannen.`
+  : GEREEDSCHAP.find(g => g.id === gereedschap.value)!.tip))
+
+// ---------- slepen ----------
+type Sleep =
+  | { soort: 'nieuw', sleutel: string }
+  | { soort: 'blok', blok: Blok, greep: number }
+  | { soort: 'rek', blok: Blok }
+const rooster = ref<{ plekBij: (x: number, y: number) => { persoon: string, m: number } | null, momentBij: (x: number) => number | null }>()
+const sleep = shallowRef<Sleep | null>(null)
+const actief = ref(false)
+const muis = ref({ x: 0, y: 0 })
+const doel = ref<{ persoon: string, start: number } | null>(null)
+const rek = ref(0)
+let vanaf = { x: 0, y: 0 }
+/** Na slepen volgt nog een klik op de rij: die telt niet. */
+let netGesleept = 0
+/** Het project dat oplicht (tikken in plaats van slepen). */
+const gekozen = ref<string | null>(null)
+const vorigeUren = useState<{ aantal: number, eenheid: 'uren' | 'dagdelen' | 'dagen' }>('planning-aantal', () => ({ aantal: 1, eenheid: 'dagen' }))
+const voorbeeldUren = computed(() => vorigeUren.value.aantal * { uren: 1, dagdelen: UREN_PER_DAGDEEL, dagen: UREN_PER_DAG }[vorigeUren.value.eenheid])
+
+function pak(e: PointerEvent, s: Sleep) {
+  if (!bewerken.value || e.button !== 0) return
+  e.preventDefault()
+  vanaf = { x: e.clientX, y: e.clientY }
+  muis.value = { ...vanaf }
+  sleep.value = s
+  actief.value = false
+  doel.value = null
+  if (s.soort === 'rek') rek.value = s.blok.uren
+  window.addEventListener('pointermove', beweeg)
+  window.addEventListener('pointerup', los)
+  window.addEventListener('pointercancel', stop)
+}
+/** Met het toetsenbord: het project licht op (of weer uit). */
+function kies(sleutel: string) {
+  gekozen.value = gekozen.value === sleutel ? null : sleutel
+}
+function pakProject(e: PointerEvent, sleutel: string) {
+  pak(e, { soort: 'nieuw', sleutel })
+}
+function pakBlok(e: PointerEvent, b: Blok, soort: 'blok' | 'rek') {
+  const m = rooster.value?.momentBij(e.clientX)
+  pak(e, soort === 'rek' ? { soort, blok: b } : { soort, blok: b, greep: m === null || m === undefined ? 0 : Math.floor(m) - begin(b) })
+}
+function beweeg(e: PointerEvent) {
+  const s = sleep.value
+  if (!s) return
+  if (!actief.value && Math.hypot(e.clientX - vanaf.x, e.clientY - vanaf.y) < 4) return
+  actief.value = true
+  document.documentElement.classList.add('ip-sleept')
+  muis.value = { x: e.clientX, y: e.clientY }
+  if (s.soort === 'rek') {
+    const m = rooster.value?.momentBij(e.clientX)
+    if (m !== null && m !== undefined) rek.value = Math.max(1, Math.min(ruimte(blokken.value, s.blok), Math.round(m) - begin(s.blok)))
+    return
+  }
+  const p = rooster.value?.plekBij(e.clientX, e.clientY)
+  doel.value = p ? { persoon: p.persoon, start: s.soort === 'nieuw' ? Math.floor(p.m / UREN_PER_DAGDEEL) * UREN_PER_DAGDEEL : Math.floor(p.m) - s.greep } : null
+}
+function stop() {
+  window.removeEventListener('pointermove', beweeg)
+  window.removeEventListener('pointerup', los)
+  window.removeEventListener('pointercancel', stop)
+  document.documentElement.classList.remove('ip-sleept')
+  sleep.value = null
+  actief.value = false
+  doel.value = null
+}
+function los() {
+  const s = sleep.value
+  const d = doel.value
+  const gesleept = actief.value
+  const uren = rek.value
+  stop()
+  if (!s) return
+  if (gesleept) netGesleept = Date.now()
+  if (s.soort === 'nieuw') {
+    if (!gesleept) gekozen.value = gekozen.value === s.sleutel ? null : s.sleutel
+    else if (d) open.value = { soort: 'nieuw', project_id: s.sleutel === 'afwezig' ? null : s.sleutel, persoon: d.persoon, start: d.start }
+    return
+  }
+  if (s.soort === 'rek') {
+    if (gesleept && uren !== s.blok.uren) voerUit({ bewaar: [metPlek(s.blok, begin(s.blok), uren)], weg: [] }, `${naamVan(s.blok)}: ${duur(uren)}`)
+    return
+  }
+  if (!gesleept) {
+    open.value = { soort: 'blok', blok: s.blok }
+    return
+  }
+  if (!d || (d.persoon === s.blok.persoon && d.start === begin(s.blok))) return
+  const p = { id: s.blok.id, persoon: d.persoon, project_id: s.blok.project_id, notitie: s.blok.notitie, vanaf: d.start, uren: s.blok.uren }
+  if (botst(blokken.value, p)) open.value = { soort: 'blok', blok: s.blok, persoon: d.persoon, start: d.start }
+  else voerUit(plaats(blokken.value, p, 'invullen', () => crypto.randomUUID()), `${naamVan(s.blok)} verplaatst naar ${beginTekst(d.start)}${d.persoon === s.blok.persoon ? '' : `, ${d.persoon}`}`)
+}
+onBeforeUnmount(stop)
+
+const voorbeeld = computed<Voorbeeld | null>(() => {
+  const s = sleep.value
+  if (!s || !actief.value) return null
+  if (s.soort === 'rek') return { persoon: s.blok.persoon, start: begin(s.blok), uren: rek.value, botst: false }
+  const d = doel.value
+  if (!d) return null
+  const uren = s.soort === 'nieuw' ? voorbeeldUren.value : s.blok.uren
+  return { ...d, uren, botst: botst(blokken.value, { id: s.soort === 'blok' ? s.blok.id : undefined, persoon: d.persoon, vanaf: d.start, uren }) }
+})
+const spook = computed(() => {
+  const s = sleep.value
+  if (!s || !actief.value) return null
+  if (s.soort === 'rek') return `${duur(rek.value)}`
+  const titel = s.soort === 'nieuw' ? (s.sleutel === 'afwezig' ? 'Afwezig' : perId.value.get(s.sleutel)?.naam ?? '') : naamVan(s.blok)
+  return doel.value ? `${titel} · ${doel.value.persoon}, ${beginTekst(doel.value.start)}` : titel
+})
+
+// ---------- klikken ----------
+function klikBlok(b: Blok, m: number) {
+  if (!bewerken.value) {
+    open.value = { soort: 'blok', blok: b }
+    return
+  }
+  if (gereedschap.value === 'knippen') {
+    const w = knip(b, m, () => crypto.randomUUID())
+    if (w.bewaar.length) voerUit(w, `${naamVan(b)} geknipt op ${beginTekst(m)}`)
+    else toon('Een blok van één uur kun je niet knippen.')
+  } else if (gereedschap.value === 'weghalen') {
+    voerUit({ bewaar: [], weg: [b.id] }, `${naamVan(b)} weggehaald`)
+  }
+}
+function klikLeeg(persoon: string, m: number) {
+  if (!bewerken.value || !gekozen.value || Date.now() - netGesleept < 300) return
+  open.value = { soort: 'nieuw', project_id: gekozen.value === 'afwezig' ? null : gekozen.value, persoon, start: Math.floor(m / UREN_PER_DAGDEEL) * UREN_PER_DAGDEEL }
+}
+
+// ---------- het venster ----------
+const open = ref<Open | null>(null)
+function klaar(w: Wijziging, wat: string) {
+  open.value = null
+  gekozen.value = null
+  voerUit(w, wat)
+}
+
+// ---------- toetsen ----------
+function toets(e: KeyboardEvent) {
+  if (open.value || (e.target as HTMLElement)?.closest?.('input, textarea, select')) return
+  if (e.key === 'Escape') {
+    if (sleep.value) stop()
+    else if (gekozen.value) gekozen.value = null
+    else gereedschap.value = 'verplaatsen'
+  } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && bewerken.value) {
+    e.preventDefault()
+    maakOngedaan()
+  }
+}
+onMounted(() => window.addEventListener('keydown', toets))
+onBeforeUnmount(() => window.removeEventListener('keydown', toets))
+</script>
+
+<template>
+  <main class="wrap ip-pagina">
+    <header class="paginakop">
+      <h1 class="verborgen">Planning</h1>
+      <p v-if="stand === 'klaar'" class="zin ip-zin-kop">{{ zin }}</p>
+    </header>
+
+    <div v-if="stand === 'laden'" class="laden" aria-busy="true"><span class="laden-regel" /><span class="laden-regel" /></div>
+    <div v-else-if="stand === 'fout'" class="leeg-staat">{{ fout }} <button type="button" class="link" @click="laad()">Probeer het opnieuw</button></div>
+    <template v-else>
+      <InplannenProjecten
+        v-if="bewerken" :projecten="projecten" :blokken="blokken" :van="van" :tot="tot" :gekozen="gekozen"
+        @pak="pakProject" @kies="kies"
+      />
+
+      <div class="ip-balk">
+        <template v-if="bewerken">
+          <div class="seg ip-gereedschap" role="group" aria-label="Gereedschap">
+            <button v-for="g in GEREEDSCHAP" :key="g.id" type="button" :aria-pressed="gereedschap === g.id" :title="g.tip" @click="gereedschap = g.id">
+              <svg v-if="g.id === 'verplaatsen'" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <svg v-else-if="g.id === 'knippen'" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2" /><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+              <svg v-else viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              {{ g.naam }}
+            </button>
+          </div>
+          <button type="button" class="knop klein" :disabled="!terug.length" :title="terug.length ? `Ongedaan maken: ${terug.at(-1)!.wat} (⌘Z)` : 'Nog niets om ongedaan te maken'" @click="maakOngedaan">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Ongedaan maken
+          </button>
+        </template>
+        <div class="ip-navigatie">
+          <button type="button" class="knop klein" aria-label="Week eerder" title="Week eerder" @click="eerste -= 5">‹</button>
+          <button type="button" class="knop klein" :disabled="eerste === dezeWeek" @click="eerste = dezeWeek">Deze week</button>
+          <button type="button" class="knop klein" aria-label="Week later" title="Week later" @click="eerste += 5">›</button>
+          <div class="seg" role="group" aria-label="Hoeveel weken">
+            <button v-for="w in WEKEN" :key="w" type="button" :aria-pressed="weken === w" @click="weken = w">{{ w === 1 ? '1 week' : `${w} weken` }}</button>
+          </div>
+        </div>
+      </div>
+      <p class="ip-tip klein">
+        <template v-if="bewerken">{{ tip }}</template>
+        <template v-else-if="isMt">Inplannen kan op een groter scherm.</template>
+        <template v-else>Het MT plant. Hier zie je wie wanneer aan welk project werkt; klik op een blok voor meer.</template>
+      </p>
+
+      <div v-if="!rijen.length" class="leeg-staat">
+        Nog niemand om in te plannen.
+        <template v-if="isMt">Zet onder <NuxtLink to="/instellingen?weergave=mensen">Instellingen → Mensen</NuxtLink> bij Planning wie je inplant.</template>
+        <template v-else>Het MT zet onder Instellingen wie er ingepland wordt.</template>
+      </div>
+      <InplannenRooster
+        v-else ref="rooster" :rijen="rijen" :blokken="blokken" :projecten="perId" :eerste="eerste" :dagen="dagen" :vandaag="nu"
+        :gereedschap="gereedschap" :bewerken="bewerken" :voorbeeld="voorbeeld" :gesleept="actief && sleep && sleep.soort !== 'nieuw' ? sleep.blok.id : null"
+        :kiezen="bewerken && !!gekozen" @pak="pakBlok" @klik="klikBlok" @leeg="klikLeeg"
+      />
+    </template>
+
+    <div v-if="spook" class="ip-spook" :style="{ left: `${muis.x + 14}px`, top: `${muis.y + 14}px` }" aria-hidden="true">{{ spook }}</div>
+    <InplannenVenster :open="open" :blokken="blokken" :projecten="perId" :mensen="rijen.map(r => r.naam)" :bewerken="bewerken" @klaar="klaar" @sluit="open = null" />
+  </main>
+</template>

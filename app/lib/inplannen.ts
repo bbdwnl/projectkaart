@@ -214,6 +214,16 @@ export function bezetting(alle: Blok[], persoon: string, van: number, tot: numbe
 
 // ---------- in woorden ----------
 
+/** Het weeknummer (ISO, zoals in de agenda): de week met de eerste donderdag van het jaar is week 1. */
+export function weekNr(d: Date): number {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7))
+  return Math.ceil(((t.getTime() - Date.UTC(t.getUTCFullYear(), 0, 1)) / DAG + 1) / 7)
+}
+
+/** De maandag van de week van een werkdag. */
+export const maandagVan = (nr: number) => nr - (((nr % 5) + 5) % 5)
+
 const DAGNAAM = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za']
 const MAAND = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
 /** "di 8 dec" */
