@@ -166,11 +166,14 @@ export function knip(b: Blok, op: number, maakId: () => string): Wijziging {
   return { bewaar: [metPlek(b, s, op - s), metPlek({ ...b, id: maakId() }, op, e - op)], weg: [] }
 }
 
-/** Hoe lang een blok mag worden: tot het volgende blok van dezelfde persoon. */
+/**
+ * Hoe lang een blok mag worden: tot het volgende blok van dezelfde persoon. Overlapt dat volgende blok al (door een
+ * wijziging van iemand anders), dan houdt het blok in elk geval zijn eigen lengte.
+ */
 export function ruimte(alle: Blok[], b: Blok): number {
   const s = begin(b)
   const volgende = vanPersoon(alle, b.persoon, b.id).map(begin).filter(x => x > s)
-  return Math.max(1, Math.min(MAX_UREN, ...volgende.map(x => x - s)))
+  return Math.max(1, b.uren, Math.min(MAX_UREN, ...volgende.map(x => x - s)))
 }
 
 /** De wijziging die w terugdraait, gegeven de blokken van vóór w. */

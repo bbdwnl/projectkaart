@@ -74,7 +74,7 @@ Interieur     ░░░ Leersum 2 dagen ░░░░░
 ```
 
 - **Projecten**: de projecten die niet afgehandeld zijn (ook leads), met een stip in de kleur van de fase, het nummer,
-  de naam en hoeveel uur er vanaf vandaag gepland staat. Zoeken op naam, nummer of plaats; filter op fase; sorteren op
+  de naam en hoeveel uur er in de weken in beeld gepland staat. Zoeken op naam, nummer of plaats; filter op fase; sorteren op
   fase, naam, nummer of laatst ingepland. Vooraan **Afwezig** (vakantie, vrij, ziek).
 - **Rijen**: de mensen uit Instellingen → Mensen → Planning, in die volgorde. Wie niet meer in de lijst staat maar nog
   blokken in beeld heeft, staat eronder. Je eigen rij (op voornaam) is gemarkeerd. Links per persoon: geplande uren van
@@ -98,7 +98,8 @@ Interieur     ░░░ Leersum 2 dagen ░░░░░
     staat blijft liggen) of **Tussenvoegen** (het nieuwe werk begint precies daar; wat in de weg staat schuift op tot
     het past, afwezig schuift nooit). Invullen staat voorgekozen. Onder elke keuze staat wat er gebeurt ("loopt van
     di ochtend t/m do middag, in 2 stukken" / "3 blokken schuiven op, het laatste tot vr 18 dec").
-  - Zonder botsing alleen: "Loopt van di 8 dec ochtend t/m do 10 dec middag".
+  - Zonder botsing alleen: "Loopt van di 8 dec ochtend t/m do 10 dec middag". Staat alleen afwezigheid in de weg, dan
+    is er niets om op te schuiven: geen keuze, wel "Sanne is dan afwezig." voor de zin.
 
 ### Wijzigen
 
@@ -107,8 +108,9 @@ Gereedschapsbalk met drie standen (Escape gaat terug naar Verplaatsen):
 - **Verplaatsen** (standaard): sleep een blok naar een ander moment of iemand anders (op hele uren). Is daar plek, dan
   verplaatst het meteen; botst het, dan opent het venster met invullen of tussenvoegen. Sleep de rechterkant om het
   korter of langer te maken (tot het volgende blok). Klik op een blok: het venster met wie, begint, hoeveel, wat,
-  Weghalen en Naar de kaart.
-- **Knippen**: een lijn volgt de muis op hele uren binnen het blok; klik en het blok is twee blokken.
+  Weghalen en Naar de kaart. Is er een project gekozen (getikt), dan plant een tik op een blok daar in.
+- **Knippen**: een lijn volgt de muis op hele uren binnen het blok; klik en het blok is twee blokken (met een tik: op
+  het hele uur het dichtst bij de vinger).
 - **Weghalen**: klik op een blok en het is weg.
 
 Na elke wijziging een melding met **Ongedaan maken**; ook de knop in de balk en ⌘Z / Ctrl+Z draaien de laatste
@@ -128,3 +130,4 @@ wijzigingen één voor één terug.
 - Nieuw werk springt naar het begin van een dagdeel; verplaatsen, rekken en knippen op hele uren.
 - De mensen staan in een nieuwe lijst onder Instellingen → Mensen (leeg tot het MT hem vult).
 - Live bijwerken, de melding met Ongedaan maken, en de eigen rij gemarkeerd.
+- Een wijziging gaat in één keer naar de database (functie planning_wijzigen): half verschoven kan niet.

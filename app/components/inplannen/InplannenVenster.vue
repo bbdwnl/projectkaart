@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { Blok, Project } from '~/lib/types'
+import type { Blok, IsoDatum, Project } from '~/lib/types'
 import { faseKleur } from '~/lib/fasen'
 import { naarDatum, naarIso } from '~/lib/datum'
 import { begin, beginTekst, BEGINTIJD, botst, dagTekst, duur, einde, MAX_UREN, moment, periode, plaats, plek, UREN_PER_DAG, UREN_PER_DAGDEEL, type Manier, type Wijziging } from '~/lib/inplannen'
 
 // Het venster van Planning. Nieuw: hoeveel (uren, dagdelen of dagen), wie, wanneer en wat. Een bestaand blok: hetzelfde,
-// met Weghalen en Naar de kaart. Heeft die persoon op dat moment al werk, dan kies je hier tussen invullen en
+// met Weghalen en Naar de kaart. Staat er op dat moment al werk dat kan opschuiven, dan kies je hier tussen invullen en
 // tussenvoegen, met eronder wat er dan gebeurt. Wie niet plant, ziet alleen de gegevens.
 export type Open =
   | { soort: 'nieuw', project_id: string | null, persoon: string, start: number }
@@ -17,6 +17,8 @@ const props = defineProps<{
   projecten: Map<string, Project>
   mensen: string[]
   bewerken: boolean
+  /** De dagen waarvan de pagina de blokken heeft: alleen daarbinnen ziet het venster wat er al staat. */
+  bereik: { van: IsoDatum, tot: IsoDatum }
 }>()
 const emit = defineEmits<{ klaar: [w: Wijziging, wat: string], sluit: [] }>()
 
@@ -76,7 +78,10 @@ watch(() => props.open, async (o) => {
 })
 
 const uren = computed(() => Math.round((Number(aantal.value) || 0) * FACTOR[eenheid.value]))
-const geldig = computed(() => uren.value >= 1 && uren.value <= MAX_UREN && !!naarDatum(datum.value) && !!persoon.value)
+/** Een blok dat vóór de weken in beeld begint, mag op zijn eigen dag blijven. */
+const vroegste = computed(() => (blok.value && blok.value.van < props.bereik.van ? blok.value.van : props.bereik.van))
+const buiten = computed(() => !!naarDatum(datum.value) && (datum.value < vroegste.value || datum.value > props.bereik.tot))
+const geldig = computed(() => uren.value >= 1 && uren.value <= MAX_UREN && !!naarDatum(datum.value) && !buiten.value && !!persoon.value)
 const dag = computed(() => naarDatum(datum.value))
 const weekend = computed(() => !!dag.value && (dag.value.getDay() === 0 || dag.value.getDay() === 6))
 const vanaf = computed(() => (dag.value ? moment(dag.value, uur.value) : 0))
@@ -88,6 +93,8 @@ let teller = 0
 const proefId = () => `proef-${++teller}`
 const invullen = computed(() => (geldig.value ? plaats(props.blokken, plaatsing.value, 'invullen', proefId) : null))
 const tussen = computed(() => (geldig.value && bezet.value ? plaats(props.blokken, plaatsing.value, 'tussenvoegen', proefId) : null))
+/** Alleen een keuze als tussenvoegen echt iets opschuift (afwezigheid schuift nooit). */
+const keuze = computed(() => (tussen.value?.opgeschoven ?? 0) > 0)
 const ongewijzigd = computed(() => !!blok.value && blok.value.persoon === persoon.value && begin(blok.value) === vanaf.value
   && blok.value.uren === uren.value && (blok.value.notitie ?? '') === notitie.value.trim())
 
@@ -101,7 +108,7 @@ const zinTussen = computed(() => {
   const v = tussen.value
   if (!v) return ''
   const n = v.opgeschoven
-  return `Begint ${beginTekst(vanaf.value)}. ${n === 1 ? '1 blok schuift' : `${n} blokken schuiven`} op, tot ${dagTekst(plek(v.laatste - 1).dag)}.`
+  return `Begint ${beginTekst(v.stukken[0]![0])}. ${n === 1 ? '1 blok schuift' : `${n} blokken schuiven`} op, tot ${dagTekst(plek(v.laatste - 1).dag)}.`
 })
 
 function snel(s: (typeof SNEL)[number]) {
@@ -116,7 +123,7 @@ function bewaar() {
   if (!geldig.value || !props.open) return
   if (ongewijzigd.value) return emit('sluit')
   if (props.open.soort === 'nieuw') vorige.value = { aantal: Number(aantal.value), eenheid: eenheid.value }
-  const w = plaats(props.blokken, plaatsing.value, bezet.value ? manier.value : 'invullen', () => crypto.randomUUID())
+  const w = plaats(props.blokken, plaatsing.value, keuze.value ? manier.value : 'invullen', () => crypto.randomUUID())
   const wat = props.open.soort === 'nieuw' ? `${naam.value} ingepland bij ${persoon.value}` : `${naam.value} gewijzigd`
   emit('klaar', { bewaar: w.bewaar, weg: w.weg }, wat)
 }
@@ -162,7 +169,7 @@ function weg() {
             <select v-model="persoon" class="veld"><option v-for="m in mensen" :key="m" :value="m">{{ m }}</option></select>
           </label>
           <label class="datumvenster-veld"><span class="label">Begint</span>
-            <input v-model="datum" class="veld" type="date" required>
+            <input v-model="datum" class="veld" type="date" required :min="vroegste" :max="bereik.tot">
           </label>
           <label class="datumvenster-veld"><span class="label">Om</span>
             <select v-model.number="uur" class="veld">
@@ -171,13 +178,14 @@ function weg() {
             </select>
           </label>
         </div>
-        <p v-if="weekend" class="klein ip-let-op">Dat is een weekenddag: het begint maandag 8:00.</p>
+        <p v-if="buiten" class="klein ip-let-op">Kies een dag vanaf {{ dagTekst(naarDatum(vroegste)!) }}. Eerder? Ga dan eerst naar die week.</p>
+        <p v-else-if="weekend" class="klein ip-let-op">Dat is een weekenddag: het begint maandag 8:00.</p>
 
         <label class="datumvenster-veld"><span class="label">{{ projectId ? 'Wat (optioneel)' : 'Waarom (optioneel)' }}</span>
           <input v-model="notitie" class="veld ip-notitie" maxlength="200" :placeholder="projectId ? 'Bijvoorbeeld VO-tekeningen' : 'Bijvoorbeeld vakantie'">
         </label>
 
-        <fieldset v-if="bezet" class="ip-manier">
+        <fieldset v-if="keuze" class="ip-manier">
           <legend class="label">{{ persoon }} heeft dan al werk</legend>
           <label :class="{ gekozen: manier === 'invullen' }">
             <input v-model="manier" type="radio" value="invullen">
@@ -188,7 +196,7 @@ function weg() {
             <span><b>Tussenvoegen</b>: het begint precies daar, en wat in de weg staat schuift op.<small>{{ zinTussen }}</small></span>
           </label>
         </fieldset>
-        <p v-else-if="geldig" class="ip-zin">{{ duur(uren) }}: {{ zinInvullen }}</p>
+        <p v-else-if="geldig" class="ip-zin"><template v-if="bezet">{{ persoon }} is dan afwezig. </template>{{ duur(uren) }}: {{ zinInvullen }}</p>
 
         <div class="datumvenster-knoppen">
           <button type="submit" class="knop zwart" :disabled="!geldig">{{ open.soort === 'nieuw' ? 'Inplannen' : 'Opslaan' }}</button>

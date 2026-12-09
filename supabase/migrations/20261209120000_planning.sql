@@ -47,6 +47,24 @@ create policy planning_maken on public.planning for insert to authenticated with
 create policy planning_wijzigen on public.planning for update to authenticated using (public.is_mt()) with check (public.is_mt());
 create policy planning_weghalen on public.planning for delete to authenticated using (public.is_mt());
 
+-- Een wijziging in één keer: weghalen en bewaren (nieuw of gewijzigd) samen. Lukt een deel niet, dan gebeurt er niets;
+-- zo staat er nooit een half verschoven planning. Met de rechten van wie het vraagt, en alleen voor het MT.
+create or replace function public.planning_wijzigen(bewaar jsonb, weg uuid[]) returns void
+language plpgsql security invoker set search_path = public as $$
+begin
+  if not public.is_mt() then
+    raise exception 'Alleen het MT plant.' using errcode = '42501';
+  end if;
+  delete from public.planning where id = any(coalesce(weg, '{}'));
+  insert into public.planning (id, persoon, project_id, van, van_uur, uren, notitie)
+  select id, persoon, project_id, van, van_uur, uren, notitie
+  from jsonb_populate_recordset(null::public.planning, coalesce(bewaar, '[]'))
+  on conflict (id) do update set persoon = excluded.persoon, project_id = excluded.project_id, van = excluded.van,
+    van_uur = excluded.van_uur, uren = excluded.uren, notitie = excluded.notitie;
+end $$;
+revoke execute on function public.planning_wijzigen(jsonb, uuid[]) from public, anon;
+grant execute on function public.planning_wijzigen(jsonb, uuid[]) to authenticated, service_role;
+
 -- Live bijwerken. Alleen waar de publicatie bestaat (niet in de tests op PGlite).
 do $$
 begin

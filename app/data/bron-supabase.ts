@@ -262,15 +262,10 @@ export function maakSupabaseBron(sb: SupabaseClient): Bron {
       }
     },
     async wijzigPlanning({ bewaar, weg }) {
-      if (bewaar.length) {
-        const velden = bewaar.map(({ id, persoon, project_id, van, van_uur, uren, notitie }) => ({ id, persoon, project_id, van, van_uur, uren, notitie }))
-        const res = await sb.from('planning').upsert(velden)
-        if (res.error) uitkomst(res, 'de planning opslaan')
-      }
-      if (weg.length) {
-        const res = await sb.from('planning').delete().in('id', weg)
-        if (res.error) uitkomst(res, 'weghalen uit de planning')
-      }
+      // In één keer (planning_wijzigen): lukt een deel niet, dan blijft alles zoals het was.
+      const velden = bewaar.map(({ id, persoon, project_id, van, van_uur, uren, notitie }) => ({ id, persoon, project_id, van, van_uur, uren, notitie }))
+      const res = await sb.rpc('planning_wijzigen', { bewaar: velden, weg })
+      if (res.error) uitkomst(res, 'de planning opslaan')
     },
     async adressen() {
       return uitkomst(await sb.from('adressen').select('naam, email').order('naam'), 'de e-mailadressen laden') as Adres[]

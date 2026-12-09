@@ -111,6 +111,11 @@ describe('wijzigen', () => {
     expect(ruimte(alle, alle[0]!)).toBe(16)
   })
 
+  it('laat een blok dat al overlapt zijn eigen lengte houden bij het rekken', () => {
+    const alle = [blok('a', MA, 16), blok('b', MA + 4, 8)]
+    expect(ruimte(alle, alle[0]!)).toBe(16)
+  })
+
   it('draait een wijziging met stukken en weghalen helemaal terug', () => {
     const alle = [blok('a', MA, 8), blok('b', DI, 8), blok('c', WO, 8, { persoon: 'Nora' })]
     const w = plaats(alle, { persoon: 'Tess', project_id: 'p2', notitie: null, vanaf: MA, uren: 4 }, 'tussenvoegen', maakId)

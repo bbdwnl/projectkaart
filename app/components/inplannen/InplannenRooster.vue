@@ -29,6 +29,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   pak: [e: PointerEvent, b: Blok, soort: 'blok' | 'rek']
+  /** m: het moment onder de muis of vinger (niet afgerond). */
   klik: [b: Blok, m: number]
   leeg: [persoon: string, m: number]
 }>()
@@ -94,10 +95,10 @@ function knipLijn(e: PointerEvent, b: Blok) {
 function neer(e: PointerEvent, b: Blok) {
   if (props.bewerken && props.gereedschap === 'verplaatsen') emit('pak', e, b, 'blok')
 }
-function klik(b: Blok) {
+function klik(e: MouseEvent, b: Blok) {
   // Verplaatsen met bewerken loopt via neer (de pagina ziet of het een klik of slepen was).
   if (props.bewerken && props.gereedschap === 'verplaatsen') return
-  emit('klik', b, knip.value?.id === b.id ? knip.value.m : begin(b))
+  emit('klik', b, momentBij(e.clientX) ?? begin(b))
 }
 function leeg(e: MouseEvent, persoon: string) {
   const m = momentBij(e.clientX)
@@ -139,7 +140,7 @@ function leeg(e: MouseEvent, persoon: string) {
               v-for="b in perRij.get(r.naam)!.bs" :key="b.id" class="ip-blok"
               :class="{ afwezig: !b.project_id, 'door-links': begin(b) < van, 'door-rechts': einde(b) > tot, licht: gesleept === b.id }"
               :style="stijl(b, perRij.get(r.naam)!.baan.get(b.id) ?? 0)" :title="titel(b)"
-              @pointerdown="neer($event, b)" @pointermove="knipLijn($event, b)" @pointerleave="knip = null" @click.stop="klik(b)"
+              @pointerdown="neer($event, b)" @pointermove="knipLijn($event, b)" @pointerleave="knip = null" @click.stop="klik($event, b)"
             >
               <b>{{ b.project_id ? naam(b) : b.notitie || 'Afwezig' }}</b>
               <small>{{ b.uren }}u</small>

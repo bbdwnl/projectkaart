@@ -811,7 +811,7 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .ip-bewerk.ip-knippen .ip-blok{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='white' stroke='%23111' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12'/%3E%3C/g%3E%3C/svg%3E") 12 12,crosshair}
 .ip-bewerk.ip-weghalen .ip-blok:hover{background:#f6e4e0;border-color:var(--baksteen-diep);box-shadow:inset 4px 0 0 var(--baksteen)}
 .ip-knip{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--zwart);pointer-events:none}
-.ip-rek{position:absolute;top:0;right:0;bottom:0;width:9px;cursor:ew-resize;touch-action:none}
+.ip-rek{position:absolute;top:0;right:0;bottom:0;width:min(9px,30%);cursor:ew-resize;touch-action:none}
 .ip-rek::after{content:"";position:absolute;top:50%;right:3px;width:2px;height:12px;margin-top:-6px;border-radius:2px;background:var(--stil);opacity:0;transition:opacity .15s}
 .ip-blok:hover .ip-rek::after{opacity:.7}
 .ip-voorbeeld{position:absolute;top:6px;height:var(--ip-blok);border:2px dashed var(--zwart);border-radius:var(--radius-s);background:rgba(107,164,184,.18);z-index:4;pointer-events:none}

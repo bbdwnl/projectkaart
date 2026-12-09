@@ -3,7 +3,7 @@ import type { Blok, Project } from '~/lib/types'
 import { PLANMENSEN } from '~/lib/fasen'
 import { naarDatum, naarIso, plusDagen, vandaag } from '~/lib/datum'
 import { voornaam } from '~/lib/overzicht'
-import { begin, beginTekst, bezetting, botst, dagTekst, duur, knip, maandagVan, metPlek, metWijziging, omkeren, plaats, ruimte, UREN_PER_DAG, UREN_PER_DAGDEEL, werkdag, werkdagNr, type Wijziging } from '~/lib/inplannen'
+import { begin, beginTekst, bezetting, botst, dagTekst, duur, einde, knip, maandagVan, metPlek, metWijziging, omkeren, plaats, ruimte, UREN_PER_DAG, UREN_PER_DAGDEEL, werkdag, werkdagNr, type Wijziging } from '~/lib/inplannen'
 import type { Gereedschap, Rij, Voorbeeld } from '~/components/inplannen/InplannenRooster.vue'
 import type { Open } from '~/components/inplannen/InplannenVenster.vue'
 
@@ -49,36 +49,52 @@ const van = computed(() => eerste.value * UREN_PER_DAG)
 const tot = computed(() => (eerste.value + dagen.value) * UREN_PER_DAG)
 
 // ---------- laden en live ----------
+/**
+ * De dagen waarvan we de blokken ophalen: vanaf de eerste dag in beeld tot een jaar verder (tussenvoegen kan werk ver
+ * buiten beeld opschuiven).
+ */
+const geladen = computed(() => ({ van: naarIso(werkdag(eerste.value)), tot: naarIso(plusDagen(werkdag(eerste.value + dagen.value), 366)) }))
+/**
+ * Wijzigingen die nog worden opgeslagen, of net klaar zijn (klaar = tijdstip). Een herlaadbeurt die begon voordat een
+ * wijziging klaar was, ziet die misschien nog niet: die legt hem er daarom zelf overheen, zodat niets even verdwijnt.
+ */
+const onderweg: { w: Wijziging, klaar: number | null }[] = []
 let laadNr = 0
-async function laad(stil = false) {
+/** stil: de pagina blijft staan (verversen). meld: lukt het niet, dan een melding in plaats van stilte. */
+async function laad(stil = false, meld = false) {
   const nr = ++laadNr
   if (!stil) stand.value = 'laden'
+  const start = performance.now()
   try {
-    // Tot een jaar vooruit: tussenvoegen kan werk ver buiten beeld opschuiven.
-    const [p, b] = await Promise.all([
-      bron.projecten(),
-      bron.planning(naarIso(werkdag(eerste.value)), naarIso(plusDagen(werkdag(eerste.value + dagen.value), 366))),
-    ])
+    const [p, opgehaald] = await Promise.all([bron.projecten(), bron.planning(geladen.value.van, geladen.value.tot)])
     if (nr !== laadNr) return
+    let b = opgehaald
+    for (const o of onderweg) if (o.klaar === null || o.klaar > start) b = metWijziging(b, o.w)
+    for (let i = onderweg.length - 1; i >= 0; i--) if (onderweg[i]!.klaar !== null && onderweg[i]!.klaar! <= start) onderweg.splice(i, 1)
     projecten.value = p
     blokken.value = b
     stand.value = 'klaar'
   } catch (e) {
-    if (stil || nr !== laadNr) return
-    fout.value = foutTekst(e)
-    stand.value = 'fout'
+    if (nr !== laadNr) return
+    if (!stil) {
+      fout.value = foutTekst(e)
+      stand.value = 'fout'
+    } else if (meld) toon(`Bijwerken lukte niet: ${foutTekst(e)}`, 'fout')
   }
 }
-watch([eerste, weken], () => laad(stand.value === 'klaar'), { immediate: true })
+watch([eerste, weken], () => laad(stand.value === 'klaar', true), { immediate: true })
 useLive(() => (stand.value === 'klaar' ? [{ tabel: 'planning' }, { tabel: 'projecten' }] : null), () => laad(true))
 
 // ---------- wie ----------
 const breed = ref(true)
+let schermbreedte: MediaQueryList | null = null
+const opBreedte = (e: MediaQueryListEvent) => (breed.value = e.matches)
 onMounted(() => {
-  const mq = window.matchMedia('(min-width: 900px)')
-  breed.value = mq.matches
-  mq.addEventListener('change', e => (breed.value = e.matches))
+  schermbreedte = window.matchMedia('(min-width: 900px)')
+  breed.value = schermbreedte.matches
+  schermbreedte.addEventListener('change', opBreedte)
 })
+onBeforeUnmount(() => schermbreedte?.removeEventListener('change', opBreedte))
 const isMt = computed(() => !!gebruiker.value?.isMt)
 const bewerken = computed(() => isMt.value && breed.value)
 const ikBen = (naam: string) => {
@@ -100,27 +116,45 @@ const zin = computed(() => {
 })
 
 // ---------- wijzigen en ongedaan maken ----------
-const terug = ref<{ w: Wijziging, wat: string }[]>([])
-async function voerUit(w: Wijziging, wat: string, ongedaan = false) {
+/** Een stap om terug te draaien: de omkering van wat er gebeurde. */
+interface Stap { w: Wijziging, wat: string }
+const terug = ref<Stap[]>([])
+/** Opslaan gebeurt één voor één, in de volgorde waarin je het deed. */
+let wachtrij: Promise<unknown> = Promise.resolve()
+/**
+ * Voert een wijziging uit: meteen op het scherm en in de lijst om terug te draaien, daarna naar de database. Lukt dat
+ * niet, dan gaat het scherm terug en verdwijnt de stap weer. `ongedaan` is de stap die je terugdraait: lukt dat niet,
+ * dan komt hij terug in de lijst.
+ */
+function voerUit(w: Wijziging, wat: string, ongedaan?: Stap) {
   if (!w.bewaar.length && !w.weg.length) return
-  const omkering = omkeren(blokken.value, w)
+  const stap: Stap = { w: omkeren(blokken.value, w), wat }
   blokken.value = metWijziging(blokken.value, w)
-  try {
-    await bron.wijzigPlanning(w)
-    if (ongedaan) return toon(`Ongedaan gemaakt: ${wat}`)
-    terug.value = [...terug.value.slice(-29), { w: omkering, wat }]
+  if (ongedaan) toon(`Ongedaan gemaakt: ${wat}`)
+  else {
+    terug.value = [...terug.value.slice(-29), stap]
     toon(wat, 'ok', undefined, { naam: 'Ongedaan maken', doe: maakOngedaan })
-  } catch (e) {
-    blokken.value = metWijziging(blokken.value, omkering)
-    toon(foutTekst(e), 'fout')
-    laad(true)
   }
+  const o: { w: Wijziging, klaar: number | null } = { w, klaar: null }
+  onderweg.push(o)
+  const opslaan = wachtrij.then(() => bron.wijzigPlanning(w))
+  wachtrij = opslaan.catch(() => {})
+  opslaan.then(
+    () => { o.klaar = performance.now() },
+    (e) => {
+      onderweg.splice(onderweg.indexOf(o), 1)
+      blokken.value = metWijziging(blokken.value, stap.w)
+      terug.value = ongedaan ? [...terug.value, ongedaan] : terug.value.filter(s => s !== stap)
+      toon(foutTekst(e), 'fout')
+      laad(true)
+    },
+  )
 }
 function maakOngedaan() {
   const laatste = terug.value.at(-1)
   if (!laatste) return
   terug.value = terug.value.slice(0, -1)
-  voerUit(laatste.w, laatste.wat, true)
+  voerUit(laatste.w, laatste.wat, laatste)
 }
 const naamVan = (b: Pick<Blok, 'project_id'>) => (b.project_id ? perId.value.get(b.project_id)?.naam ?? 'Onbekend project' : 'Afwezig')
 
@@ -136,10 +170,11 @@ const tip = computed(() => (gekozen.value
   : GEREEDSCHAP.find(g => g.id === gereedschap.value)!.tip))
 
 // ---------- slepen ----------
+/** bij: waar je het blok pakte (moment); greep: hoeveel uur na het begin van het blok. */
 type Sleep =
   | { soort: 'nieuw', sleutel: string }
-  | { soort: 'blok', blok: Blok, greep: number }
-  | { soort: 'rek', blok: Blok }
+  | { soort: 'blok', blok: Blok, greep: number, bij: number }
+  | { soort: 'rek', blok: Blok, bij: number }
 const rooster = ref<{ plekBij: (x: number, y: number) => { persoon: string, m: number } | null, momentBij: (x: number) => number | null }>()
 const sleep = shallowRef<Sleep | null>(null)
 const actief = ref(false)
@@ -175,8 +210,8 @@ function pakProject(e: PointerEvent, sleutel: string) {
   pak(e, { soort: 'nieuw', sleutel })
 }
 function pakBlok(e: PointerEvent, b: Blok, soort: 'blok' | 'rek') {
-  const m = rooster.value?.momentBij(e.clientX)
-  pak(e, soort === 'rek' ? { soort, blok: b } : { soort, blok: b, greep: m === null || m === undefined ? 0 : Math.floor(m) - begin(b) })
+  const bij = rooster.value?.momentBij(e.clientX) ?? begin(b)
+  pak(e, soort === 'rek' ? { soort, blok: b, bij } : { soort, blok: b, bij, greep: Math.floor(bij) - begin(b) })
 }
 function beweeg(e: PointerEvent) {
   const s = sleep.value
@@ -215,12 +250,9 @@ function los() {
     else if (d) open.value = { soort: 'nieuw', project_id: s.sleutel === 'afwezig' ? null : s.sleutel, persoon: d.persoon, start: d.start }
     return
   }
+  if (!gesleept) return tikOpBlok(s.blok, s.bij)
   if (s.soort === 'rek') {
-    if (gesleept && uren !== s.blok.uren) voerUit({ bewaar: [metPlek(s.blok, begin(s.blok), uren)], weg: [] }, `${naamVan(s.blok)}: ${duur(uren)}`)
-    return
-  }
-  if (!gesleept) {
-    open.value = { soort: 'blok', blok: s.blok }
+    if (uren !== s.blok.uren) voerUit({ bewaar: [metPlek(s.blok, begin(s.blok), uren)], weg: [] }, `${naamVan(s.blok)}: ${duur(uren)}`)
     return
   }
   if (!d || (d.persoon === s.blok.persoon && d.start === begin(s.blok))) return
@@ -248,22 +280,34 @@ const spook = computed(() => {
 })
 
 // ---------- klikken ----------
+/** Een project is gekozen: het venster om het hier in te plannen (vanaf het begin van het dagdeel). */
+function planHier(persoon: string, m: number) {
+  if (!gekozen.value) return
+  open.value = { soort: 'nieuw', project_id: gekozen.value === 'afwezig' ? null : gekozen.value, persoon, start: Math.floor(m / UREN_PER_DAGDEEL) * UREN_PER_DAGDEEL }
+}
+/** Tikken op een blok zonder te slepen: met een gekozen project plan je daar in, anders opent het blok. */
+function tikOpBlok(b: Blok, m: number) {
+  if (gekozen.value) planHier(b.persoon, m)
+  else open.value = { soort: 'blok', blok: b }
+}
 function klikBlok(b: Blok, m: number) {
   if (!bewerken.value) {
     open.value = { soort: 'blok', blok: b }
     return
   }
-  if (gereedschap.value === 'knippen') {
-    const w = knip(b, m, () => crypto.randomUUID())
-    if (w.bewaar.length) voerUit(w, `${naamVan(b)} geknipt op ${beginTekst(m)}`)
-    else toon('Een blok van één uur kun je niet knippen.')
+  if (gekozen.value) planHier(b.persoon, m)
+  else if (gereedschap.value === 'knippen') {
+    if (b.uren < 2) return toon('Een blok van één uur kun je niet knippen.')
+    // Op het hele uur het dichtst bij, en nooit op de rand (zoals de lijn die met de muis meegaat).
+    const op = Math.max(begin(b) + 1, Math.min(einde(b) - 1, Math.round(m)))
+    voerUit(knip(b, op, () => crypto.randomUUID()), `${naamVan(b)} geknipt op ${beginTekst(op)}`)
   } else if (gereedschap.value === 'weghalen') {
     voerUit({ bewaar: [], weg: [b.id] }, `${naamVan(b)} weggehaald`)
   }
 }
 function klikLeeg(persoon: string, m: number) {
-  if (!bewerken.value || !gekozen.value || Date.now() - netGesleept < 300) return
-  open.value = { soort: 'nieuw', project_id: gekozen.value === 'afwezig' ? null : gekozen.value, persoon, start: Math.floor(m / UREN_PER_DAGDEEL) * UREN_PER_DAGDEEL }
+  if (!bewerken.value || Date.now() - netGesleept < 300) return
+  planHier(persoon, m)
 }
 
 // ---------- het venster ----------
@@ -348,6 +392,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
     </template>
 
     <div v-if="spook" class="ip-spook" :style="{ left: `${muis.x + 14}px`, top: `${muis.y + 14}px` }" aria-hidden="true">{{ spook }}</div>
-    <InplannenVenster :open="open" :blokken="blokken" :projecten="perId" :mensen="rijen.map(r => r.naam)" :bewerken="bewerken" @klaar="klaar" @sluit="open = null" />
+    <InplannenVenster :open="open" :blokken="blokken" :projecten="perId" :mensen="rijen.map(r => r.naam)" :bewerken="bewerken" :bereik="geladen" @klaar="klaar" @sluit="open = null" />
   </main>
 </template>

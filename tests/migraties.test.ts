@@ -480,6 +480,28 @@ describe('planning', () => {
     await als(BENNO, `delete from public.planning`)
   })
 
+  it('wijzigt in één keer via planning_wijzigen: nieuw, gewijzigd en weg samen, of niets', async () => {
+    const A = '00000000-0000-4000-8000-00000000000a'
+    const B = '00000000-0000-4000-8000-00000000000b'
+    const rij = (id: string, van: string, uren: number, notitie: string | null = null) => ({ id, persoon: 'Tess', project_id: projectId, van, van_uur: 0, uren, notitie })
+    const wijzig = (wie: object, bewaar: object[], weg: string[]) => als(wie, `select public.planning_wijzigen($1::jsonb, $2::uuid[])`, [JSON.stringify(bewaar), weg])
+    const stand = () => als<{ id: string, van: string, uren: number, tot: string, notitie: string | null }>(BENNO, `select id, van::text, uren, tot::text, notitie from public.planning order by van`)
+
+    await wijzig(BENNO, [rij(A, '2026-12-07', 8), rij(B, '2026-12-08', 4)], [])
+    expect(await stand()).toMatchObject([{ id: A, uren: 8, tot: '2026-12-07' }, { id: B, uren: 4 }])
+    // Bijwerken (op hetzelfde id) en weghalen in één aanroep.
+    await wijzig(BENNO, [rij(A, '2026-12-11', 16, 'VO')], [B])
+    expect(await stand()).toEqual([{ id: A, van: '2026-12-11', uren: 16, tot: '2026-12-14', notitie: 'VO' }])
+    // Een fout in één rij (weekend): het weghalen gebeurt dan ook niet.
+    await expect(wijzig(BENNO, [rij(B, '2026-12-12', 4)], [A])).rejects.toThrow()
+    expect((await stand()).map(b => b.id)).toEqual([A])
+    // Wie niet in het MT zit, krijgt een fout (en er verandert niets).
+    await expect(wijzig(MICHIEL, [], [A])).rejects.toThrow(/Alleen het MT/)
+    await expect(als({ role: 'anon' }, `select public.planning_wijzigen('[]'::jsonb, '{}'::uuid[])`, [], 'anon')).rejects.toThrow()
+    expect((await stand()).map(b => b.id)).toEqual([A])
+    await als(BENNO, `delete from public.planning`)
+  })
+
   it('weigert een begin in het weekend, een blok zonder uren en een uur buiten de dag', async () => {
     await expect(als(BENNO, `insert into public.planning (persoon, van, uren) values ('Tess', '2026-12-12', 4)`)).rejects.toThrow()
     await expect(als(BENNO, `insert into public.planning (persoon, van, uren) values ('Tess', '2026-12-07', 0)`)).rejects.toThrow()
