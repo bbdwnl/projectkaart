@@ -1,4 +1,4 @@
-import type { Actie, ActieWijziging, Feedback, NieuweFeedback, Adres, Discipline, DisciplineWijziging, ProjectDiscipline, Controlepunt, ControlepuntWijziging, Deellink, Dossierfoto, Plek, Tekening, Fase, Financien, Leverancier, LeverancierWijziging, NieuweLeverancier, NieuwProject, ProjectLeverancier, LogRegel, Opmerking, Project, ProjectWijziging, Taak, TaakWijziging, Uitzondering, UitzonderingStatus } from '~/lib/types'
+import type { Actie, ActieWijziging, Blok, BlokInvoer, IsoDatum, Feedback, NieuweFeedback, Adres, Discipline, DisciplineWijziging, ProjectDiscipline, Controlepunt, ControlepuntWijziging, Deellink, Dossierfoto, Plek, Tekening, Fase, Financien, Leverancier, LeverancierWijziging, NieuweLeverancier, NieuwProject, ProjectLeverancier, LogRegel, Opmerking, Project, ProjectWijziging, Taak, TaakWijziging, Uitzondering, UitzonderingStatus } from '~/lib/types'
 import type { ExternAntwoord } from '~/lib/deellink'
 
 /** Waar de gegevens vandaan komen: Supabase (bron-supabase.ts). De schermen praten alleen met deze interface. */
@@ -76,6 +76,11 @@ export interface Bron {
   nieuweActie(projectId: string, wijziging?: ActieWijziging): Promise<Actie>
   bewaarActie(id: string, wijziging: ActieWijziging): Promise<Actie>
   verwijderActie(id: string): Promise<void>
+  /** Planning: de blokken die de periode raken (van en tot als datum, tot en met). */
+  planning(van: IsoDatum, tot: IsoDatum): Promise<Blok[]>
+  /** Planning: blokken opslaan (nieuw of gewijzigd) en weghalen, in één keer. Alleen het MT. */
+  wijzigPlanning(w: { bewaar: BlokInvoer[], weg: string[] }): Promise<void>
+
   /** De e-mailadressen van actiehouders. */
   adressen(): Promise<Adres[]>
   bewaarAdres(naam: string, email: string | null): Promise<void>
@@ -121,7 +126,7 @@ export interface Bron {
 export interface InstellingRij { sleutel: string, waarde: unknown, gewijzigd_door: string | null, gewijzigd_op: string }
 
 export interface Luister {
-  tabel: 'projecten' | 'taken' | 'opmerkingen' | 'acties' | 'controlepunten' | 'project_leveranciers' | 'project_disciplines' | 'tekeningen' | 'dossierfotos' | 'instellingen'
+  tabel: 'projecten' | 'taken' | 'opmerkingen' | 'acties' | 'controlepunten' | 'project_leveranciers' | 'project_disciplines' | 'tekeningen' | 'dossierfotos' | 'instellingen' | 'planning'
   projectId?: string
 }
 

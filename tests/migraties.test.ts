@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { metPlek, moment } from '../app/lib/inplannen'
 
 // Draait de migraties en de seed op PGlite (Postgres in WASM), met een
 // minimale nabootsing van wat Supabase levert (auth.users, auth.jwt, rollen, storage).
@@ -452,6 +453,37 @@ describe('fotodossier', () => {
     expect(await als(MICHIEL, `select name from storage.objects where bucket_id = 'fotodossier'`)).toHaveLength(1)
     expect(await als(VREEMD, `select name from storage.objects where bucket_id = 'fotodossier'`)).toHaveLength(0)
     await expect(als(VREEMD, `insert into storage.objects (bucket_id, name) values ('fotodossier', 'x/b.jpg')`)).rejects.toThrow()
+  })
+})
+
+describe('planning', () => {
+  it('laat het MT plannen en iedere medewerker kijken, en vult wie en de laatste werkdag in', async () => {
+    const [b] = await als<{ id: string, tot: string, persoon: string, notitie: string | null, gewijzigd_door: string }>(BENNO,
+      `insert into public.planning (persoon, project_id, van, van_uur, uren, notitie, gewijzigd_door) values (' Tess ', $1, '2026-12-11', 4, 8, '  ', 'Vervalst')
+       returning id, tot::text, persoon, notitie, gewijzigd_door`, [projectId])
+    expect(b).toMatchObject({ tot: '2026-12-14', persoon: 'Tess', notitie: null, gewijzigd_door: 'Benno van Bergen' })
+    expect(await als(BENNO, `update public.planning set van = '2026-12-09', van_uur = 0, uren = 40 where id = $1 returning tot::text`, [b!.id])).toEqual([{ tot: '2026-12-15' }])
+    expect(await als(MICHIEL, `select id from public.planning`)).toHaveLength(1)
+    await expect(als(MICHIEL, `insert into public.planning (persoon, van, uren) values ('Tess', '2026-12-07', 4)`)).rejects.toThrow()
+    expect(await als(MICHIEL, `update public.planning set uren = 1 returning id`)).toHaveLength(0)
+    expect(await als(MICHIEL, `delete from public.planning returning id`)).toHaveLength(0)
+    expect(await als(VREEMD, `select id from public.planning`)).toHaveLength(0)
+    await als(BENNO, `delete from public.planning where id = $1`, [b!.id])
+  })
+
+  it('rekent de laatste werkdag net zo uit als de app', async () => {
+    for (const [dag, uur, uren] of [[7, 0, 1], [7, 7, 2], [9, 4, 13], [11, 0, 8], [11, 4, 5], [10, 3, 70], [8, 0, 200]] as const) {
+      const b = metPlek({ id: 'x', persoon: 'Tess', project_id: null, notitie: null }, moment(new Date(2026, 11, dag), uur), uren)
+      const [r] = await als<{ tot: string }>(BENNO, `insert into public.planning (persoon, van, van_uur, uren) values ('Tess', $1, $2, $3) returning tot::text`, [b.van, b.van_uur, b.uren])
+      expect([b.van, uur, uren, r!.tot]).toEqual([b.van, uur, uren, b.tot])
+    }
+    await als(BENNO, `delete from public.planning`)
+  })
+
+  it('weigert een begin in het weekend, een blok zonder uren en een uur buiten de dag', async () => {
+    await expect(als(BENNO, `insert into public.planning (persoon, van, uren) values ('Tess', '2026-12-12', 4)`)).rejects.toThrow()
+    await expect(als(BENNO, `insert into public.planning (persoon, van, uren) values ('Tess', '2026-12-07', 0)`)).rejects.toThrow()
+    await expect(als(BENNO, `insert into public.planning (persoon, van, van_uur, uren) values ('Tess', '2026-12-07', 8, 4)`)).rejects.toThrow()
   })
 })
 
