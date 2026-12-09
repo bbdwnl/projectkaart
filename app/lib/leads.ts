@@ -74,11 +74,11 @@ export function past(l: Lead, f: LeadFilter): boolean {
   return true
 }
 
-export type LeadKolom = 'kans' | 'naam' | 'am' | 'm2' | 'prognose' | 'laatst'
+export type LeadKolom = 'kans' | 'naam' | 'am' | 'm2' | 'laatst'
 export interface Sortering { kolom: LeadKolom, af: boolean }
 
-/** De richting als je een kolom kiest: kans, oppervlakte en laatste wijziging met de hoogste of nieuwste eerst; de prognose het eerst. */
-export const AFLOPEND: Record<LeadKolom, boolean> = { kans: true, naam: false, am: false, m2: true, prognose: false, laatst: true }
+/** De richting als je een kolom kiest: kans, oppervlakte en laatste wijziging met de hoogste of nieuwste eerst. */
+export const AFLOPEND: Record<LeadKolom, boolean> = { kans: true, naam: false, am: false, m2: true, laatst: true }
 const KOLOMMEN = Object.keys(AFLOPEND) as LeadKolom[]
 export const STANDAARD_SORTERING: Readonly<Sortering> = { kolom: 'kans', af: true }
 
@@ -90,7 +90,6 @@ export function sorteer(leads: Lead[], s: Sortering): Lead[] {
       case 'naam': return l.p.naam
       case 'am': return l.p.am
       case 'm2': return l.p.m2
-      case 'prognose': return l.p.prognose_casco
       case 'laatst': return l.laatst ? Date.parse(l.laatst) : null
     }
   }
@@ -157,7 +156,6 @@ export function leegProject(extra: Partial<Project> & Pick<Project, 'id' | 'slug
     nummer: null, postcode: null, huisnummer: null, straat: null, plaats: null, bag_id: null, fase: 'lead', subfase: null, prio: false, wachtkamer: false, afgehandeld: false, soort: [], m2: null,
     slagingskans: null, am: null, po: null, pm: null, opzichter: null, buddy: null,
     datum_casco: null, datum_voorbereiding: null, datum_inkoop: null, datum_afbouw: null, datum_oplevering: null,
-    prognose_casco: null, prognose_afbouw: null, prognose_oplevering: null,
     sharepoint_url: null, extern_url: null, notitieblok_url: null, tekeningen_locatie: null, gewijzigd_op: null,
     ...extra,
   }

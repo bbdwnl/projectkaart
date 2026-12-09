@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import type { ProjectDatums, ProjectPrognose } from '~/lib/types'
+import type { ProjectDatums } from '~/lib/types'
 import { fmt, naarDatum, naarIso, plusDagen, plusMaand, vandaag } from '~/lib/datum'
 
 // Eén datum aanpassen in een rustig venster: met een datumveld, een paar snelle keuzes en de gevolgen erbij.
 const props = defineProps<{
-  veld: keyof ProjectDatums | keyof ProjectPrognose
+  veld: keyof ProjectDatums
   naam: string
   waarde: string | null
-  prognose?: boolean
 }>()
 const emit = defineEmits<{ sluit: [] }>()
 const { wijzigProject } = useKaart()
@@ -25,9 +24,6 @@ const gekozen = computed(() => {
 })
 /** Voluit met de weekdag erbij, zodat je meteen ziet of de datum klopt. */
 const voluit = computed(() => gekozen.value?.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) ?? 'Nog geen datum')
-const uitleg = computed(() => props.prognose
-  ? 'Deze verwachting staat in het planningsoverzicht en verandert geen deadlines.'
-  : 'Deze datum stuurt de deadlines van de taken mee. Wat al klaar is, blijft staan.')
 
 const vandaagDatum = vandaag()
 const snel = [
@@ -48,7 +44,7 @@ async function opslaan() {
   bezig.value = true
   const ok = await wijzigProject(
     { [props.veld]: invoer.value || null },
-    props.prognose ? 'Prognose aangepast · in het planningsoverzicht' : 'Datum aangepast · deadlines rekenen mee',
+    'Datum aangepast · deadlines rekenen mee',
   )
   bezig.value = false
   if (ok) sluit()
@@ -65,7 +61,7 @@ async function wis() {
     <form class="datumvenster-in" @submit.prevent="opslaan">
       <header class="datumvenster-kop">
         <div>
-          <p class="label">{{ prognose ? 'Prognose' : 'Harde datum' }}</p>
+          <p class="label">Harde datum</p>
           <h2 id="datumvenster-titel">{{ naam }}</h2>
         </div>
         <button type="button" class="sluit-knop" aria-label="Sluiten" @click="sluit">
@@ -73,7 +69,7 @@ async function wis() {
         </button>
       </header>
 
-      <p class="klein">{{ uitleg }}</p>
+      <p class="klein">Deze datum stuurt de deadlines van de taken mee. Wat al klaar is, blijft staan.</p>
 
       <label class="datumvenster-veld">
         <span class="label">Datum</span>

@@ -141,8 +141,6 @@ section.blok{padding:58px 0 0}
   .datumknop-rij svg{flex:none;width:14px;height:14px;color:var(--stil);transition:color .2s}
   .datumknop:hover .datumknop-rij svg{color:var(--zwart)}
   .datumknop.leeg b{color:var(--stil)}
-  .datumknop.prognoseknop{color:#d55181}
-.prognose-datums{grid-template-columns:repeat(3,minmax(0,1fr));max-width:60%;margin-top:10px}
 .fase .kaart{padding:18px 16px 12px;min-height:104px}
 .fase .kaart h3{font-weight:900;font-size:21px;letter-spacing:-.02em}
 .fase .kaart p{margin:4px 0 0;font-size:13.5px;line-height:19px;color:var(--stil)}
@@ -177,10 +175,6 @@ section.blok{padding:58px 0 0}
 .tl-vandaag span{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);font-size:10px;line-height:1;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--zwart);white-space:nowrap;background:var(--blauw);padding:5px 9px;border-radius:var(--rond);box-shadow:0 0 0 3px var(--wit)}
 .datums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:22px}
 .datums.drie{grid-template-columns:repeat(3,minmax(0,1fr));max-width:60%;margin-top:10px}
-.prognose{margin-top:22px}
-.prognose>.label{margin:0 0 4px}
-.prognose>.klein{margin:0;max-width:46em}
-.prognose .harde-kop{margin:26px 0 -10px}
 .datum{border:var(--rand);border-radius:var(--radius);padding:10px 12px;background:var(--wit)}
 .datum .label{display:block;margin-bottom:4px}
 .datum input{border:0;padding:0;font-weight:700;font-size:15px;width:100%;background:transparent;cursor:pointer}
@@ -413,8 +407,8 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
   .nav{display:none}
   .banden,.spoor{display:none}
   .fase-datums.naast-tijdlijn{display:grid}
-  .fasen,.datums,.datums.drie,.prognose-datums{grid-template-columns:1fr}
-  .datums.drie,.prognose-datums{max-width:none}
+  .fasen,.datums,.datums.drie{grid-template-columns:1fr}
+  .datums.drie{max-width:none}
   .tl-as{display:none}
 }
 @media (prefers-reduced-motion:reduce){
@@ -571,7 +565,6 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .telregel{display:flex;align-items:center;gap:16px;margin:6px 0 12px}
 .telregel .link{font-size:14px}
 .leadlijst .kolkop,.leadlijst .rij-hoofd{grid-template-columns:86px minmax(0,1fr) 92px 120px 96px minmax(0,150px) 92px 150px}
-.leadlijst.met-prognose .kolkop,.leadlijst.met-prognose .rij-hoofd{grid-template-columns:86px minmax(0,1fr) 84px 112px 84px minmax(0,130px) 80px 116px 136px}
 .kolkop .sorteer{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
 .kolkop .sorteer[aria-pressed="true"]{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
 .leadrij{display:block;text-decoration:none}
@@ -693,11 +686,10 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .fase .kaart h3 .fase-stip{width:9px;height:9px;margin-right:8px;vertical-align:middle}
 .seg button .fase-stip{width:8px;height:8px;margin-right:6px;vertical-align:middle}
 
-/* planningsoverzicht: per verantwoordelijke de projecten in de tijd. Kleur = laag (blauw lopend, magenta prognose),
+/* planningsoverzicht: per verantwoordelijke de projecten in de tijd. Kleur = fase,
    licht naar donker = de stap in de tijd. Gevalideerd op kleurenblindheid en contrast (dataviz-validator). */
 .plan{--plan-lbl:240px;position:relative}
 .plan-lopend-0{background:#86b6ef}.plan-lopend-1{background:#2a78d6}.plan-lopend-2{background:#184f95}
-.plan-prognose-0{background:#e996b6}.plan-prognose-1{background:#d55181}.plan-prognose-2{background:#a3345c}
 .plan-legenda{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin:0 0 14px;font-size:12.5px;color:var(--stil)}
 .plan-legenda span{display:inline-flex;align-items:center;gap:6px}
 .plan-legenda-laag{gap:14px!important;flex-wrap:wrap}

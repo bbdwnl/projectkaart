@@ -1,6 +1,6 @@
 import type { Bron } from '../../app/data/bron'
 import type { Actie, ActieWijziging, Fase, Licht, Project, ProjectWijziging, Status, Taak, TaakWijziging, Uitzondering } from '../../app/lib/types'
-import { BUDDIES, DATUMVELDEN, EIGENAREN, EISEN, FASEN, faseInfo, MENSEN, PROGNOSEVELDEN, ROLLEN } from '../../app/lib/fasen'
+import { BUDDIES, DATUMVELDEN, EIGENAREN, EISEN, FASEN, faseInfo, MENSEN, ROLLEN } from '../../app/lib/fasen'
 import { eisStand, opUrgentie, OPEN_LICHTEN, standZin, takenVan, telling, volgendeMijlpaal, weggehaaldVan, type TaakRegel } from '../../app/lib/stoplicht'
 import { isAfgehandeld, kaartjesVan } from '../../app/lib/overzicht'
 import { STATUSSEN, statusNaam } from '../../app/lib/taak'
@@ -314,7 +314,6 @@ export function maakGereedschap(ctx: Context): Gereedschap[] {
               slagingskans: p.slagingskans === null ? null : `${p.slagingskans}%`,
               rollen: zonderLeeg({ am: p.am, po: p.po, pm: p.pm, opzichter: p.opzichter, buddy: p.buddy }),
               datums: zonderLeeg(Object.fromEntries(DATUMVELDEN.map(d => [d.veld, p[d.veld]]))),
-              prognose: zonderLeeg(Object.fromEntries(PROGNOSEVELDEN.map(d => [d.veld, p[d.veld]]))),
               sharepoint: p.sharepoint_url,
               sharepoint_extern: p.extern_url,
               notitieblok: p.notitieblok_url,
@@ -489,7 +488,7 @@ export function maakGereedschap(ctx: Context): Gereedschap[] {
     {
       name: 'project_bijwerken',
       title: 'Project bijwerken',
-      description: 'Werkt de gegevens van een project bij: fase (alleen het MT), datums, prognose, wie welke rol heeft, prio, slagingskans, wachtkamer of afgehandeld. '
+      description: 'Werkt de gegevens van een project bij: fase (alleen het MT), datums, wie welke rol heeft, prio, slagingskans, wachtkamer of afgehandeld. '
         + 'Alleen wat je meegeeft verandert; null maakt een veld leeg. Komt in het logboek op naam van de gebruiker. Vraag eerst om bevestiging.',
       inputSchema: {
         type: 'object',
@@ -497,7 +496,6 @@ export function maakGereedschap(ctx: Context): Gereedschap[] {
           project: projectVeld,
           fase: { type: 'string', enum: FASEN.map(f => f.id), description: 'De nieuwe fase. Alleen het MT kan de fase wisselen.' },
           ...Object.fromEntries(DATUMVELDEN.map(d => [d.veld, datumVeld(d.naam)])),
-          ...Object.fromEntries(PROGNOSEVELDEN.map(d => [d.veld, datumVeld(`Prognose ${d.naam.toLowerCase()} (lead en haalbaarheid)`)])),
           am: { type: ['string', 'null'], description: 'Accountmanager, uit Instellingen → Mensen.' },
           po: { type: ['string', 'null'], description: 'Projectontwikkelaar, uit Instellingen → Mensen.' },
           pm: { type: ['string', 'null'], description: 'Projectmanager, uit Instellingen → Mensen.' },
@@ -518,7 +516,7 @@ export function maakGereedschap(ctx: Context): Gereedschap[] {
         const f = fase(a, 'fase')
         if (f && f !== p.fase && !ctx.gebruiker.isMt) throw new InvoerFout('Alleen het MT kan de fase van een project wisselen.')
         if (f) w.fase = f
-        for (const d of [...DATUMVELDEN, ...PROGNOSEVELDEN]) {
+        for (const d of DATUMVELDEN) {
           const v = datum(a, d.veld)
           if (v !== undefined) (w as Record<string, unknown>)[d.veld] = v
         }

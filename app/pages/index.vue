@@ -9,7 +9,7 @@ import { actiepunten, type Actiepunt } from '~/lib/actiepunten'
 
 // De lopende projecten in vier kolommen: haalbaarheid, ontwikkeling, uitvoering en nazorg. Per kolom het dringendste
 // bovenaan; met de knoppen boven de kolommen zie je er één over de hele breedte. Daarnaast een planningsoverzicht (de
-// prognose van haalbaarheid over de lopende projecten heen), te filteren op fase, wat daarin opvalt, en de actiepunten
+// projecten in de tijd, op hun harde datums), te filteren op fase, wat daarin opvalt, en de actiepunten
 // uit het overleg van alle projecten (beslissing 52). Leads staan
 // onder Acquisitie. Afgehandelde nazorg staat er alleen als je die laat zien, apart onderaan de kolom Nazorg.
 useHead({ title: 'Projecten · Projectkaart' })
@@ -196,7 +196,7 @@ async function maakProject() {
     <PaginaTabs v-model="weergave" :tabs="tabs" label="Weergave van de projecten" />
     <div v-if="stand === 'laden'" class="laden" aria-busy="true"><span class="laden-regel" /><span class="laden-regel" /></div>
     <div v-else-if="stand === 'fout'" class="leeg-staat">{{ fout }} <button type="button" class="link" @click="laad()">Probeer het opnieuw</button></div>
-    <PlanningOverzicht v-else-if="weergave === 'planning'" :projecten="projecten" :lagen="['prognose', 'lopend']" fasefilter />
+    <PlanningOverzicht v-else-if="weergave === 'planning'" :projecten="projecten" fasefilter />
     <PlanningSignalen v-else-if="weergave === 'aandachtspunten'" :lijst="punten" />
     <PlanningActiepunten v-else-if="weergave === 'actiepunten'" :lijst="actieLijst" :nu="nu" @gereed="zetGereed" />
     <template v-else>

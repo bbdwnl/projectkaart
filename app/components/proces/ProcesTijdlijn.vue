@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { DATUMVELDEN, DATUM_BIJ_FASE, EISEN, FASEN, faseIndex, PROGNOSEVELDEN, ROLLEN } from '~/lib/fasen'
+import { DATUMVELDEN, DATUM_BIJ_FASE, EISEN, FASEN, faseIndex, ROLLEN } from '~/lib/fasen'
 import { eisStand } from '~/lib/stoplicht'
 import { fmt, naarDatum } from '~/lib/datum'
-import type { Fase, Licht, ProjectDatums, ProjectPrognose, Rol } from '~/lib/types'
+import type { Fase, Licht, ProjectDatums, Rol } from '~/lib/types'
 
 // Eén tijdlijn voor het hele proces: de fasen met hun overdrachtspunten én de harde datums bij elkaar.
 // De datum van een fase is de mijlpaal waar die fase naartoe werkt. Klik op een datum om hem te wijzigen.
@@ -10,7 +10,7 @@ const { project, taken, nu } = useKaart()
 const { weergave } = useWeergave()
 const w = computed(() => weergave.value.proces)
 
-interface DatumKnop { veld: keyof ProjectDatums | keyof ProjectPrognose, naam: string, kort: string, waarde: string | null }
+interface DatumKnop { veld: keyof ProjectDatums, naam: string, kort: string, waarde: string | null }
 interface Stop {
   id: Fase
   naam: string
@@ -45,14 +45,8 @@ const stops = computed<Stop[]>(() => {
   })
 })
 
-/** De prognose telt alleen in lead en haalbaarheid (of als er al een prognosedatum staat). */
-const prognose = computed<DatumKnop[]>(() => PROGNOSEVELDEN.map(d => ({ ...d, kort: d.naam, waarde: project.value?.[d.veld] ?? null })))
-const metPrognose = computed(() => !!project.value && (
-  project.value.fase === 'lead' || project.value.fase === 'haalbaarheid' || PROGNOSEVELDEN.some(d => project.value![d.veld])))
-
-const bewerken = ref<{ veld: keyof ProjectDatums | keyof ProjectPrognose, naam: string, waarde: string | null, prognose: boolean } | null>(null)
-const bewerk = (d: DatumKnop) => (bewerken.value = { veld: d.veld, naam: d.naam, waarde: d.waarde, prognose: false })
-const bewerkPrognose = (d: DatumKnop) => (bewerken.value = { veld: d.veld, naam: d.naam, waarde: d.waarde, prognose: true })
+const bewerken = ref<{ veld: keyof ProjectDatums, naam: string, waarde: string | null } | null>(null)
+const bewerk = (d: DatumKnop) => (bewerken.value = { veld: d.veld, naam: d.naam, waarde: d.waarde })
 
 const WOORD: Record<Licht, string> = { telaat: 'Te laat', letop: 'Let op', klaar: 'Klaar', later: 'N.v.t.', open: 'Open' }
 
@@ -125,24 +119,8 @@ onMounted(async () => {
       </div>
     </div>
 
-    <section v-if="w.datums && metPrognose" class="prognose">
-      <p class="label">Prognose</p>
-      <p class="klein">Wanneer de bouw naar verwachting start en klaar is. Staat in het planningsoverzicht bij Projecten, naast de lopende projecten.</p>
-      <div class="fase-datums prognose-datums">
-        <button
-          v-for="d in prognose" :key="d.veld" type="button" class="datumknop prognoseknop" :class="{ leeg: !d.waarde }"
-          :aria-label="`Prognose ${d.naam.toLowerCase()} wijzigen`" @click="bewerkPrognose(d)"
-        >
-          <span class="label">{{ d.naam }}</span>
-          <span class="datumknop-rij">
-            <b class="n" :class="{ leeg: !d.waarde }">{{ d.waarde ? fmt(naarDatum(d.waarde)) : 'Kies datum' }}</b>
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.3 1.7a1.6 1.6 0 0 1 2.3 0l.7.7a1.6 1.6 0 0 1 0 2.3l-8 8-3.4 1.1 1.1-3.4 8-8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
-          </span>
-        </button>
-      </div>
-    </section>
     <ProcesDatumBewerken
-      v-if="bewerken" :veld="bewerken.veld" :naam="bewerken.naam" :waarde="bewerken.waarde" :prognose="bewerken.prognose"
+      v-if="bewerken" :veld="bewerken.veld" :naam="bewerken.naam" :waarde="bewerken.waarde"
       @sluit="bewerken = null"
     />
   </div>

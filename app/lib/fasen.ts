@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import type { Discipline, Fase, ProjectDatums, ProjectPrognose, Rol, Soort, Subfase } from './types'
+import type { Discipline, Fase, ProjectDatums, Rol, Soort, Subfase } from './types'
 
 // De keuzelijsten hieronder zijn de standaard. Onder Instellingen past het MT ze aan; de app zet die versie er na het
 // inloggen overheen (pasToe in instellingen.ts). Daarom reactive: elk scherm volgt een wijziging vanzelf.
@@ -63,8 +63,11 @@ export const DATUM_BIJ_FASE: Partial<Record<Fase, (keyof ProjectDatums)[]>> = {
   nazorg: ['datum_oplevering'],
 }
 
-/** De prognose tijdens lead en haalbaarheid: voor het planningsoverzicht, los van de deadlines. */
-export const PROGNOSEVELDEN: { veld: keyof ProjectPrognose, naam: string }[] = [
+/**
+ * De prognose van vroeger: drie verwachte datums tijdens lead en haalbaarheid, vervallen met beslissing 55. De kolommen
+ * staan nog in de database; de app leest en schrijft ze niet meer. Alleen het logboek gebruikt de namen, voor oude regels.
+ */
+export const PROGNOSEVELDEN: { veld: string, naam: string }[] = [
   { veld: 'prognose_casco', naam: 'Start casco' },
   { veld: 'prognose_afbouw', naam: 'Start afbouw' },
   { veld: 'prognose_oplevering', naam: 'Oplevering' },

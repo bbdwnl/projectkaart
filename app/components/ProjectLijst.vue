@@ -5,11 +5,11 @@ import {
   AFLOPEND, amVan, GEEN_FILTER, kansGroep, KANSGROEPEN, leesQuery, naarQuery, past, sorteer,
   type Lead, type LeadFilter, type LeadKolom, type LijstFase,
 } from '~/lib/leads'
-import { fmt, geleden, naarDatum, vandaag } from '~/lib/datum'
+import { fmt, geleden, vandaag } from '~/lib/datum'
 
 // De lijst van Leads en van Haalbaarheid: wie het project heeft, hoe kansrijk het is en wat er nog nodig is voor de
-// overdracht. Haalbaarheid toont ook de prognose van start casco. De filters staan in de adresbalk: terug vanaf een
-// project geeft dezelfde lijst, en een selectie is te delen.
+// overdracht. De filters staan in de adresbalk: terug vanaf een project geeft dezelfde lijst, en een selectie is te
+// delen.
 const props = defineProps<{ fase: LijstFase, regels: Lead[] }>()
 const route = useRoute()
 const router = useRouter()
@@ -76,11 +76,10 @@ const overdracht = (l: Lead) => l.licht === 'klaar' ? 'Klaar voor de overdracht'
 const soortTekst = (p: Project) => SOORTEN.filter(s => p.soort.includes(s.id)).map(s => s.naam).join(', ') || '—'
 const m2Tekst = (p: Project) => p.m2 ? `${p.m2.toLocaleString('nl-NL')} m²` : '—'
 const kansTekst = (p: Project) => p.slagingskans === null ? 'Kans onbekend' : `${p.slagingskans}%`
-const prognose = (p: Project) => p.prognose_casco ? fmt(naarDatum(p.prognose_casco)) : null
 const subfase = (p: Project) => SUBFASEN.find(s => s.id === p.subfase)?.naam ?? null
 const onder = (l: Lead) => [isLead.value ? null : subfase(l.p), l.p.plaats || 'Nog geen plaats', l.p.buddy && `buddy ${l.p.buddy}`, overdracht(l)].filter(Boolean).join(' · ')
 const mobiel = (l: Lead) => [
-  l.p.nummer, kansTekst(l.p), l.p.am ?? 'Zonder AM', !isLead.value && prognose(l.p) && `casco ${prognose(l.p)}`, l.laatst && geleden(l.laatst, nu),
+  l.p.nummer, kansTekst(l.p), l.p.am ?? 'Zonder AM', l.laatst && geleden(l.laatst, nu),
 ].filter(Boolean).join(' · ')
 </script>
 
@@ -122,7 +121,7 @@ const mobiel = (l: Lead) => [
       <button v-if="gefilterd" type="button" class="link" @click="wis">Wis de filters</button>
     </p>
 
-    <div v-if="zichtbaar.length" class="lijst leadlijst" :class="{ 'met-prognose': !isLead }">
+    <div v-if="zichtbaar.length" class="lijst leadlijst">
       <div class="kolkop">
         <span>Overdracht</span>
         <button type="button" class="sorteer" :aria-pressed="sortering.kolom === 'naam'" @click="sorteerOp('naam')">{{ woord.kop }}{{ pijl('naam') }}</button>
@@ -131,7 +130,6 @@ const mobiel = (l: Lead) => [
         <button type="button" class="sorteer" :aria-pressed="sortering.kolom === 'am'" @click="sorteerOp('am')">AM{{ pijl('am') }}</button>
         <span>Soort</span>
         <button type="button" class="sorteer" :aria-pressed="sortering.kolom === 'm2'" @click="sorteerOp('m2')">m²{{ pijl('m2') }}</button>
-        <button v-if="!isLead" type="button" class="sorteer" :aria-pressed="sortering.kolom === 'prognose'" title="Prognose start casco" @click="sorteerOp('prognose')">Prognose casco{{ pijl('prognose') }}</button>
         <button type="button" class="sorteer" :aria-pressed="sortering.kolom === 'laatst'" @click="sorteerOp('laatst')">Laatst gewijzigd{{ pijl('laatst') }}</button>
       </div>
       <div class="lijst-in">
@@ -150,7 +148,6 @@ const mobiel = (l: Lead) => [
             <span>{{ l.p.am ?? '—' }}</span>
             <span class="klein">{{ soortTekst(l.p) }}</span>
             <span class="n">{{ m2Tekst(l.p) }}</span>
-            <span v-if="!isLead" class="n">{{ prognose(l.p) ?? '—' }}</span>
             <span class="deadline">{{ l.laatst ? geleden(l.laatst, nu) : '—' }}<small v-if="l.laatst">{{ fmt(new Date(l.laatst)) }}</small></span>
           </div>
         </NuxtLink>

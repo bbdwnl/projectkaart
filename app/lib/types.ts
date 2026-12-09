@@ -24,13 +24,7 @@ export interface ProjectDatums {
 }
 
 /** De verwachting tijdens lead en haalbaarheid, naast de harde datums. */
-export interface ProjectPrognose {
-  prognose_casco: IsoDatum | null
-  prognose_afbouw: IsoDatum | null
-  prognose_oplevering: IsoDatum | null
-}
-
-export interface Project extends ProjectDatums, ProjectPrognose {
+export interface Project extends ProjectDatums {
   id: string
   slug: string
   /** Het projectnummer uit AFAS, bijvoorbeeld P20038. */

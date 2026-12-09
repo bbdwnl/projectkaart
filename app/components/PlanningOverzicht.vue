@@ -1,33 +1,29 @@
 <script setup lang="ts">
 import type { Fase, Project } from '~/lib/types'
-import { FASEN, faseInfo, faseKleur, ROLLEN, SUBFASEN } from '~/lib/fasen'
-import { begin, bezetting, LAAG_FASEN, planRegels, tijdas, type Laag, type PlanRegel, type Segment } from '~/lib/planning'
+import { faseInfo, faseKleur, ROLLEN, SUBFASEN } from '~/lib/fasen'
+import { begin, bezetting, PLANFASEN, planRegels, tijdas, type PlanRegel, type Segment } from '~/lib/planning'
 import { fmt, vandaag } from '~/lib/datum'
 
 // Het planningsoverzicht: per verantwoordelijke de projecten onder elkaar in de tijd, met bovenaan per maand hoeveel
-// er lopen. Op Projecten twee lagen (prognose van haalbaarheid en lopend) om de overlap te zien, en een filter op fase.
+// er lopen. Elke balk volgt de harde datums van het project, van haalbaarheid tot en met nazorg; met een filter op fase.
 const props = defineProps<{
   projecten: Project[]
-  /** De lagen die je aan en uit kunt zetten; de eerste staat bovenaan in de legenda. */
-  lagen: Laag[]
-  /** Filter op de fasen van de lagen: haalbaarheid (prognose), ontwikkeling, uitvoering en nazorg. */
+  /** Filter op fase: haalbaarheid, ontwikkeling, uitvoering en nazorg. */
   fasefilter?: boolean
 }>()
 
 const nu = vandaag()
-const LAAG_NAAM: Record<Laag, string> = { lopend: 'Lopende projecten', prognose: 'Prognose haalbaarheid' }
-const aan = reactive<Record<Laag, boolean>>({ lopend: true, prognose: true })
 const fase = ref<Fase | 'alle'>('alle')
 const wie = ref('alle')
 
-const alle = computed(() => planRegels(props.projecten, nu).filter(r => props.lagen.includes(r.laag)))
-// Alles wat bij het aan- en uitzetten op zijn plek moet blijven (de tijdas, de knoppen per persoon) rekent met alle
+const alle = computed(() => planRegels(props.projecten))
+// Alles wat bij het filteren op zijn plek moet blijven (de tijdas, de knoppen per persoon) rekent met alle
 // regels, niet met wat er nu in beeld is. Zo verspringt er niets onder je muis.
 const as = computed(() => tijdas(alle.value.filter(r => r.segmenten.length), nu))
 /** Alleen wat nog in beeld komt: een project dat al voor de tijdas klaar was, valt weg. */
 const inTijd = (r: PlanRegel) => r.segmenten.some(s => s.tot > as.value.van)
-/** Wat door de lagen en de fase komt; daaruit tellen de knoppen van de verantwoordelijke. */
-const inBeeld = computed(() => alle.value.filter(r => aan[r.laag] && (fase.value === 'alle' || r.p.fase === fase.value)))
+/** Wat door de fase komt; daaruit tellen de knoppen van de verantwoordelijke. */
+const inBeeld = computed(() => alle.value.filter(r => fase.value === 'alle' || r.p.fase === fase.value))
 const metDatums = computed(() => inBeeld.value.filter(inTijd))
 
 const wieVan = (r: PlanRegel) => r.wie ?? 'geen'
@@ -43,7 +39,7 @@ const mensen = computed(() => {
       buddy: metDatums.value.filter(r => wieVan(r) === id && r.buddy).length,
     }))
 })
-const fasen = computed(() => FASEN.map(f => f.id).filter(f => props.lagen.some(l => LAAG_FASEN[l].includes(f))).map(f => ({ id: f, naam: faseInfo(f).naam, kleur: faseKleur(f), aantal: alle.value.filter(r => r.p.fase === f && r.segmenten.length).length })))
+const fasen = computed(() => PLANFASEN.map(f => ({ id: f, naam: faseInfo(f).naam, kleur: faseKleur(f), aantal: alle.value.filter(r => r.p.fase === f && r.segmenten.length).length })))
 
 const vanWie = (r: PlanRegel) => wie.value === 'alle' || wieVan(r) === wie.value
 const gekozen = computed(() => metDatums.value.filter(vanWie))
@@ -54,10 +50,11 @@ const groepen = computed(() => {
   if (wie.value !== 'alle') return [{ id: wie.value, naam: '', regels: [...gekozen.value].sort(opStart) }]
   return mensen.value.filter(m => m.aantal + m.buddy).map(m => ({ id: m.id, naam: m.naam === 'Zonder' ? 'Nog niemand gekozen' : m.naam, regels: gekozen.value.filter(r => wieVan(r) === m.id).sort(opStart) }))
 })
-const telling = (regels: PlanRegel[]) => [
-  ...props.lagen.map(l => [l, regels.filter(r => r.laag === l && !r.buddy).length] as const),
-  ['als buddy', regels.filter(r => r.buddy).length] as const,
-].filter(([, n]) => n).map(([l, n]) => `${n} ${l}`).join(' · ')
+const telling = (regels: PlanRegel[]) => {
+  const eigen = regels.filter(r => !r.buddy).length
+  const buddy = regels.length - eigen
+  return [eigen && `${eigen} ${eigen === 1 ? 'project' : 'projecten'}`, buddy && `${buddy} als buddy`].filter(Boolean).join(' · ')
+}
 
 const maanden = computed(() => bezetting(gekozen.value, as.value.maanden))
 const MAAND = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
@@ -67,11 +64,10 @@ const vandaagPos = computed(() => as.value.pos(nu))
 
 const onder = (r: PlanRegel) => [
   faseInfo(r.p.fase).naam + (r.p.subfase ? ` ${SUBFASEN.find(s => s.id === r.p.subfase)?.naam}` : ''),
-  r.laag === 'prognose' ? 'prognose' : null,
   r.buddy ? `buddy, ${ROLLEN[r.rol].kort} ${r.p[r.rol] ?? 'nog niemand'}` : ROLLEN[r.rol].kort,
   r.p.prio ? 'prio' : null,
 ].filter(Boolean).join(' · ')
-const segTekst = (r: PlanRegel, s: Segment) => `${r.p.naam}, ${r.laag === 'prognose' ? 'prognose ' : ''}${s.naam.toLowerCase()}: ${fmt(s.van)} tot ${fmt(s.tot)}`
+const segTekst = (r: PlanRegel, s: Segment) => `${r.p.naam}, ${s.naam.toLowerCase()}: ${fmt(s.van)} tot ${fmt(s.tot)}`
 </script>
 
 <template>
@@ -91,21 +87,12 @@ const segTekst = (r: PlanRegel, s: Segment) => `${r.p.naam}, ${r.laag === 'progn
           <button v-for="f in fasen" :key="f.id" type="button" :aria-pressed="fase === f.id" @click="fase = f.id"><i class="fase-stip" :style="{ background: f.kleur }" aria-hidden="true"/>{{ f.naam }} <span class="n">{{ f.aantal }}</span></button>
         </div>
       </div>
-      <!-- Met een fasefilter zijn de lagen dubbel: de prognose is de fase haalbaarheid. -->
-      <div v-if="lagen.length > 1 && !fasefilter" class="filtergroep">
-        <span class="label">Lagen</span>
-        <label v-for="l in lagen" :key="l" class="schakel"><input v-model="aan[l]" type="checkbox"><span />{{ LAAG_NAAM[l] }}</label>
-      </div>
     </div>
 
     <div class="plan-legenda">
       <span class="plan-legenda-laag">
         <b>Fase in de tijd</b>
-        <span v-for="f in LAAG_FASEN.lopend" :key="f"><i class="fase-stip" :style="{ background: faseKleur(f) }" />{{ faseInfo(f).naam }}</span>
-      </span>
-      <span v-if="lagen.length > 1" class="plan-legenda-laag">
-        <b>Prognose</b>
-        <span v-for="f in LAAG_FASEN.prognose" :key="f"><i class="fase-stip" :style="{ background: faseKleur(f) }" />{{ faseInfo(f).naam }}</span>
+        <span v-for="f in PLANFASEN" :key="f"><i class="fase-stip" :style="{ background: faseKleur(f) }" />{{ faseInfo(f).naam }}</span>
       </span>
       <span><i class="plan-legenda-open" />Nog geen opleverdatum</span>
       <span><i class="plan-legenda-buddy" />Als buddy (telt niet mee)</span>
@@ -126,24 +113,24 @@ const segTekst = (r: PlanRegel, s: Segment) => `${r.p.naam}, ${r.laag === 'progn
           </div>
         </div>
         <div class="plan-rij plan-last">
-          <div class="plan-lbl"><b>Lopend per maand</b><small>{{ wie === 'alle' ? 'iedereen' : mensen.find(m => m.id === wie)?.naam }}{{ lagen.length > 1 && aan.prognose ? ', prognose vanaf start casco' : '' }}</small></div>
+          <div class="plan-lbl"><b>Lopend per maand</b><small>{{ wie === 'alle' ? 'iedereen' : mensen.find(m => m.id === wie)?.naam }}</small></div>
           <div class="plan-spoor">
             <i v-for="m in as.maanden" :key="m.getTime()" class="plan-raster" :class="{ jaar: m.getMonth() === 0 }" :style="{ left: `${as.pos(m)}%` }" />
             <i class="plan-vandaag" :style="{ left: `${vandaagPos}%` }" />
             <div
               v-for="m in maanden" :key="m.maand.getTime()" class="plan-kolom"
               :style="{ left: `calc(${as.pos(m.maand)}% + 2px)`, width: `calc(${breedte(m.maand)}% - 4px)` }"
-              :aria-label="`${MAAND[m.maand.getMonth()]} ${m.maand.getFullYear()}: ${m.lopend} lopend${lagen.length > 1 ? `, ${m.prognose} prognose` : ''}`"
+              :aria-label="`${MAAND[m.maand.getMonth()]} ${m.maand.getFullYear()}: ${m.lopend} lopend`"
               role="img"
             >
-              <small v-if="m.lopend + m.prognose" class="plan-maand-getal">{{ m.lopend + m.prognose }}</small>
+              <small v-if="m.lopend" class="plan-maand-getal">{{ m.lopend }}</small>
             </div>
           </div>
         </div>
 
         <template v-for="g in groepen" :key="g.id">
           <div v-if="g.naam" class="plan-groep">{{ g.naam }}<small>{{ telling(g.regels) }}</small></div>
-          <div v-for="r in g.regels" :key="`${r.p.id}${r.buddy ? '-buddy' : ''}`" class="plan-rij" :class="[`laag-${r.laag}`, { buddy: r.buddy, prio: r.p.prio }]">
+          <div v-for="r in g.regels" :key="`${r.p.id}${r.buddy ? '-buddy' : ''}`" class="plan-rij" :class="{ buddy: r.buddy, prio: r.p.prio }">
             <div class="plan-lbl">
               <b class="plan-rij-kleur"><i class="fase-stip" :style="{ background: faseKleur(r.p.fase) }" aria-hidden="true"/><NuxtLink :to="`/projecten/${r.p.slug}#proces`">{{ r.p.naam }}</NuxtLink></b>
               <small>{{ onder(r) }}</small>

@@ -1,29 +1,22 @@
 import type { Fase, Project, Rol } from './types'
-import { DATUMVELDEN, faseInfo, PROGNOSEVELDEN } from './fasen'
+import { DATUMVELDEN, faseInfo } from './fasen'
 import { naarDatum, plusDagen } from './datum'
 import { voornaam } from './overzicht'
 
-// Het planningsoverzicht van Projecten en Haalbaarheid: per project een balk in de tijd, per verantwoordelijke onder
-// elkaar, en bovenaan per maand hoeveel projecten er lopen. Twee lagen: lopend (de harde datums van projecten in
-// ontwikkeling, uitvoering en nazorg) en prognose (de verwachting van projecten in haalbaarheid). Samen laten ze zien
-// waar nieuw werk samenvalt met wat er al loopt.
+// Het planningsoverzicht van Projecten: per project een balk in de tijd, per verantwoordelijke onder elkaar, en
+// bovenaan per maand hoeveel projecten er lopen. Elke balk volgt de harde datums van het project, in haalbaarheid net
+// zo als in ontwikkeling, uitvoering en nazorg (de aparte prognose van haalbaarheid is vervallen, beslissing 55).
 
-export type Laag = 'lopend' | 'prognose'
-/** De fasen per laag. */
-export const LAAG_FASEN: Record<Laag, Fase[]> = { lopend: ['ontwikkeling', 'uitvoering', 'nazorg'], prognose: ['haalbaarheid'] }
+/** De fasen in het overzicht. Een lead staat er niet in. */
+export const PLANFASEN: Fase[] = ['haalbaarheid', 'ontwikkeling', 'uitvoering', 'nazorg']
 
-/** Drie stappen in de tijd, in de kleur van de laag van licht naar donker. */
+/** Drie stappen in de tijd: voorbereiding en casco, inkoop gereed tot start afbouw, afbouw tot oplevering. */
 export type Stap = 0 | 1 | 2
-export const STAPPEN: Record<Laag, [string, string, string]> = {
-  lopend: ['Voorbereiding en casco', 'Inkoop gereed → start afbouw', 'Afbouw → oplevering'],
-  prognose: ['Haalbaarheid', 'Casco', 'Afbouw → oplevering'],
-}
 
 /** open: de afbouw heeft nog geen opleverdatum; de balk loopt vervagend door. */
 export interface Segment { van: Date, tot: Date, stap: Stap, naam: string, open?: boolean }
 export interface PlanRegel {
   p: Project
-  laag: Laag
   rol: Rol
   /** Voornaam van wie in deze fase verantwoordelijk is (of van de buddy), of null. */
   wie: string | null
@@ -37,7 +30,6 @@ const OPEN_DAGEN = 120
 
 const STAP_VANAF: Record<string, Stap> = {
   datum_casco: 0, datum_voorbereiding: 0, datum_inkoop: 1, datum_afbouw: 2,
-  prognose_casco: 1, prognose_afbouw: 2,
 }
 
 /** Van elke datum naar de volgende: zo overlappen de stukken nooit, net als op de tijdlijn van de kaart. */
@@ -64,24 +56,17 @@ function metOpenAfbouw(s: Segment[], pts: { veld: string, datum: Date }[]): Segm
   return [...s, { van: laatste.datum, tot: plusDagen(laatste.datum, OPEN_DAGEN), stap: 2, naam: 'Start afbouw → nog geen opleverdatum', open: true }]
 }
 
-/** Lopend: de harde datums. Prognose: haalbaarheid tot de eerste prognosedatum, daarna casco en afbouw. */
-export function segmentenVan(p: Project, laag: Laag, nu: Date): Segment[] {
-  if (laag === 'lopend') {
-    const pts = punten(p, DATUMVELDEN)
-    return metOpenAfbouw(tussen(pts), pts)
-  }
-  const prognose = punten(p, PROGNOSEVELDEN)
-  const eerste = prognose.reduce<(typeof prognose)[number] | null>((m, x) => (!m || x.datum < m.datum ? x : m), null)
-  const nog = eerste && eerste.datum > nu ? [{ van: nu, tot: eerste.datum, stap: 0 as Stap, naam: `Haalbaarheid → ${eerste.naam.toLowerCase()}` }] : []
-  return metOpenAfbouw([...nog, ...tussen(prognose)], prognose)
+/** De balk van een project: de harde datums, van datum naar datum. */
+export function segmentenVan(p: Project): Segment[] {
+  const pts = punten(p, DATUMVELDEN)
+  return metOpenAfbouw(tussen(pts), pts)
 }
 
-export function planRegels(projecten: Project[], nu: Date): PlanRegel[] {
+export function planRegels(projecten: Project[]): PlanRegel[] {
   return projecten.flatMap((p) => {
-    const laag = (Object.keys(LAAG_FASEN) as Laag[]).find(l => LAAG_FASEN[l].includes(p.fase))
-    if (!laag) return []
+    if (!PLANFASEN.includes(p.fase)) return []
     const rol = faseInfo(p.fase).rol
-    const r: PlanRegel = { p, laag, rol, wie: voornaam(p[rol]), segmenten: segmentenVan(p, laag, nu) }
+    const r: PlanRegel = { p, rol, wie: voornaam(p[rol]), segmenten: segmentenVan(p) }
     const buddy = voornaam(p.buddy)
     return buddy && buddy !== r.wie ? [r, { ...r, wie: buddy, buddy: true }] : [r]
   })
@@ -90,16 +75,15 @@ export function planRegels(projecten: Project[], nu: Date): PlanRegel[] {
 /**
  * Van wanneer tot wanneer een project loopt: van zijn eerste datum tot de oplevering. tot null: nog geen opleverdatum,
  * dus het project loopt door (ook als alle bekende datums al voorbij zijn: het is nog niet opgeleverd). Zonder datums
- * loopt het vanaf vandaag: het project is er, alleen de planning niet. In haalbaarheid telt de verwachting (prognose)
- * en loopt het project vanaf vandaag; een verwachte oplevering die al voorbij is, telt niet. Een lead heeft geen
- * looptijd (null). Het datumfilter van de presentatie gebruikt dit: een project staat erop als zijn looptijd de
- * periode raakt.
+ * loopt het vanaf vandaag: het project is er, alleen de planning niet. In haalbaarheid loopt het project altijd vanaf
+ * vandaag (er wordt nu aan gewerkt, ook als de eerste datum nog ver weg ligt); een opleverdatum die al voorbij is,
+ * telt daar niet. Een lead heeft geen looptijd (null). Het datumfilter van de presentatie gebruikt dit: een project
+ * staat erop als zijn looptijd de periode raakt.
  */
 export function looptijd(p: Project, nu: Date): { van: Date, tot: Date | null } | null {
-  const laag = (Object.keys(LAAG_FASEN) as Laag[]).find(l => LAAG_FASEN[l].includes(p.fase))
-  if (!laag) return null
-  if (laag === 'prognose') {
-    const oplevering = naarDatum(p.prognose_oplevering)
+  if (!PLANFASEN.includes(p.fase)) return null
+  if (p.fase === 'haalbaarheid') {
+    const oplevering = naarDatum(p.datum_oplevering)
     return { van: nu, tot: oplevering && oplevering >= nu ? oplevering : null }
   }
   const eerste = punten(p, DATUMVELDEN).reduce<Date | null>((m, x) => (!m || x.datum < m ? x.datum : m), null)
@@ -126,15 +110,10 @@ export function tijdas(regels: PlanRegel[], nu: Date) {
   return { van, tot, maanden, pos }
 }
 
-/**
- * Per maand hoeveel projecten er lopen, per laag: een project telt mee als een stuk van zijn balk in die maand valt.
- * Een prognose telt pas vanaf de start van de bouw (casco), niet in de haalbaarheid ervoor: zo zie je waar nieuwe bouw
- * samenvalt met wat er al loopt.
- */
-export function bezetting(regels: PlanRegel[], maanden: Date[]): { maand: Date, lopend: number, prognose: number }[] {
+/** Per maand hoeveel projecten er lopen: een project telt mee als een stuk van zijn balk in die maand valt. */
+export function bezetting(regels: PlanRegel[], maanden: Date[]): { maand: Date, lopend: number }[] {
   return maanden.map((m) => {
     const volgend = maand(m.getFullYear(), m.getMonth() + 1)
-    const loopt = regels.filter(r => !r.buddy && r.segmenten.some(s => s.van < volgend && s.tot > m && (r.laag === 'lopend' || s.stap > 0)))
-    return { maand: m, lopend: loopt.filter(r => r.laag === 'lopend').length, prognose: loopt.filter(r => r.laag === 'prognose').length }
+    return { maand: m, lopend: regels.filter(r => !r.buddy && r.segmenten.some(s => s.van < volgend && s.tot > m)).length }
   })
 }

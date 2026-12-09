@@ -69,7 +69,7 @@ const LEADS: [string, string, string | null, string | null, number | null, boole
 ]
 
 // Projecten in haalbaarheid naast de twee uit het prototype (verzonnen): naam, plaats, projectnummer, AM, kans, m².
-// Vooral bij Michiel en Benno, die ook de meeste lopende projecten hebben: zo valt de prognose in het
+// Vooral bij Michiel en Benno, die ook de meeste lopende projecten hebben: zo vallen ze in het
 // planningsoverzicht zichtbaar over wat er al loopt.
 const HAALBAARHEID: [string, string, string | null, string, number, number][] = [
   ['Gezondheidscentrum Veldhoven Zuid', 'Veldhoven', 'P26031', 'Michiel', 75, 1600],
@@ -80,11 +80,11 @@ const HAALBAARHEID: [string, string, string | null, string, number, number][] = 
   ['Zorgcentrum Castellum', 'Houten', null, 'Jeroen', 25, 1900],
 ]
 /**
- * De prognose per project in haalbaarheid, in dagen: start casco vanaf vandaag, start afbouw na de casco, oplevering
+ * De planning per project in haalbaarheid, in dagen: start casco vanaf vandaag, start afbouw na de casco, oplevering
  * na de afbouw. Vanaf vandaag gerekend, zodat de bouw altijd samenvalt met de afbouw van de lopende projecten.
  * Ook wie de accountmanager is (de twee uit het prototype hebben er in het prototype nog geen).
  */
-const PROGNOSE: Record<string, [am: string, casco: number, afbouw: number, oplevering: number]> = {
+const PLANNING: Record<string, [am: string, casco: number, afbouw: number, oplevering: number]> = {
   'p14041-mijdrecht': ['Jeroen', 120, 150, 130],
   'p23070-uden-pius-x': ['Peter', 200, 160, 150],
   'gezondheidscentrum-veldhoven-zuid': ['Michiel', 75, 150, 140],
@@ -236,7 +236,6 @@ export function maakDemoGegevens(nu: Date, basis: ProjectBasis[]): DemoGegevens 
       buddy: null, subfase: null, wachtkamer: false, afgehandeld: false,
       datum_casco: j.datum_casco, datum_voorbereiding: j.datum_voorbereiding, datum_inkoop: j.datum_inkoop,
       datum_afbouw: j.datum_afbouw, datum_oplevering: j.datum_oplevering,
-      prognose_casco: null, prognose_afbouw: null, prognose_oplevering: null,
       sharepoint_url: null, extern_url: null, notitieblok_url: null, tekeningen_locatie: null, gewijzigd_op: null,
     }
     if (j.nummer === 'P20038') {
@@ -253,13 +252,13 @@ export function maakDemoGegevens(nu: Date, basis: ProjectBasis[]): DemoGegevens 
     projecten.push(leegProject({ id: `p-${slug}`, slug, naam, plaats, nummer, am, slagingskans, m2, fase: 'haalbaarheid', soort: ['ont'] }))
   }
   for (const p of projecten.filter(x => x.fase === 'haalbaarheid')) {
-    const [am, casco, afbouw, oplevering] = PROGNOSE[p.slug] ?? ['Michiel', 120, 150, 130]
+    const [am, casco, afbouw, oplevering] = PLANNING[p.slug] ?? ['Michiel', 120, 150, 130]
     const start = plusDagen(nu, casco)
     Object.assign(p, {
       am,
-      prognose_casco: naarIso(start),
-      prognose_afbouw: naarIso(plusDagen(start, afbouw)),
-      prognose_oplevering: naarIso(plusDagen(start, afbouw + oplevering)),
+      datum_casco: naarIso(start),
+      datum_afbouw: naarIso(plusDagen(start, afbouw)),
+      datum_oplevering: naarIso(plusDagen(start, afbouw + oplevering)),
     })
     p.slagingskans ??= 75
   }
