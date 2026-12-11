@@ -2,7 +2,7 @@
 import type { Blok, IsoDatum, Project } from '~/lib/types'
 import { faseKleur } from '~/lib/fasen'
 import { naarDatum, naarIso } from '~/lib/datum'
-import { begin, beginTekst, BEGINTIJD, botst, dagTekst, duur, einde, MAX_UREN, moment, periode, plaats, plek, UREN_PER_DAG, UREN_PER_DAGDEEL, type Manier, type Wijziging } from '~/lib/inplannen'
+import { begin, beginTekst, BEGINTIJD, botst, dagTekst, duur, einde, MAX_UREN, moment, periode, plaats, plek, UREN_PER_DAG, UREN_PER_DAGDEEL, WERKSOORTEN, type Manier, type Wijziging } from '~/lib/inplannen'
 
 // Het venster van Planning. Nieuw: hoeveel (uren, dagdelen of dagen), wie, wanneer en wat. Een bestaand blok: hetzelfde,
 // met Weghalen en Naar de kaart. Staat er op dat moment al werk dat kan opschuiven, dan kies je hier tussen invullen en
@@ -46,12 +46,23 @@ const uur = ref(0)
 const aantal = ref(1)
 const eenheid = ref<Eenheid>('dagen')
 const notitie = ref('')
+/** Bij Wat staat Anders: je typt het zelf. Zo blijft ook staan wat er al getypt was. */
+const anders = ref(false)
 const manier = ref<Manier>('invullen')
 
 const blok = computed(() => (props.open?.soort === 'blok' ? props.open.blok : null))
 const projectId = computed(() => (props.open?.soort === 'nieuw' ? props.open.project_id : blok.value?.project_id ?? null))
 const project = computed(() => (projectId.value ? props.projecten.get(projectId.value) ?? null : null))
 const naam = computed(() => (projectId.value ? project.value?.naam ?? 'Onbekend project' : 'Afwezig'))
+const oppervlakte = computed(() => (project.value?.m2 ? `${project.value.m2.toLocaleString('nl-NL')} m²` : null))
+/** De keuze bij Wat: een van de werksoorten, leeg, of 'anders'. */
+const werksoort = computed({
+  get: () => (anders.value ? 'anders' : notitie.value),
+  set: (v: string) => {
+    anders.value = v === 'anders'
+    notitie.value = anders.value ? '' : v
+  },
+})
 const mensen = computed(() => (persoon.value && !props.mensen.includes(persoon.value) ? [...props.mensen, persoon.value] : props.mensen))
 
 /** Een duur in de grootste eenheid die precies past. */
@@ -68,6 +79,7 @@ watch(() => props.open, async (o) => {
   datum.value = naarIso(p.dag)
   uur.value = p.uur
   notitie.value = o.soort === 'blok' ? o.blok.notitie ?? '' : ''
+  anders.value = !!notitie.value && !WERKSOORTEN.includes(notitie.value)
   manier.value = 'invullen'
   if (o.soort === 'blok') zetDuur(o.blok.uren)
   else {
@@ -185,8 +197,21 @@ function weg() {
         <p v-if="buiten" class="klein ip-let-op">Kies een dag vanaf {{ dagTekst(naarDatum(vroegste)!) }}. Eerder? Ga dan eerst naar die week.</p>
         <p v-else-if="weekend" class="klein ip-let-op">Dat is een weekenddag: het begint maandag 8:00.</p>
 
-        <label class="datumvenster-veld"><span class="label">{{ projectId ? 'Wat (optioneel)' : 'Waarom (optioneel)' }}</span>
-          <input v-model="notitie" class="veld ip-notitie" maxlength="200" :placeholder="projectId ? 'Bijvoorbeeld VO-tekeningen' : 'Bijvoorbeeld vakantie'">
+        <div v-if="projectId" class="ip-wat">
+          <label class="datumvenster-veld"><span class="label">Wat (optioneel)</span>
+            <select v-model="werksoort" class="veld">
+              <option value="">Kies wat je doet</option>
+              <option v-for="s in WERKSOORTEN" :key="s" :value="s">{{ s }}</option>
+              <option value="anders">Anders…</option>
+            </select>
+          </label>
+          <div v-if="project" class="datumvenster-veld"><span class="label">Oppervlakte</span>
+            <span class="ip-m2" :class="{ leeg: !oppervlakte }">{{ oppervlakte ?? 'Niet ingevuld' }}</span>
+          </div>
+          <input v-if="anders" v-model="notitie" class="veld" maxlength="200" aria-label="Wat anders" placeholder="Typ wat je doet">
+        </div>
+        <label v-else class="datumvenster-veld"><span class="label">Waarom (optioneel)</span>
+          <input v-model="notitie" class="veld" maxlength="200" placeholder="Bijvoorbeeld vakantie">
         </label>
 
         <fieldset v-if="keuze" class="ip-manier">
@@ -216,6 +241,7 @@ function weg() {
           <dt>Wanneer</dt><dd>{{ periode(begin(blok), einde(blok)) }}</dd>
           <dt>Hoeveel</dt><dd>{{ duur(blok.uren) }}</dd>
           <template v-if="blok.notitie"><dt>{{ projectId ? 'Wat' : 'Waarom' }}</dt><dd>{{ blok.notitie }}</dd></template>
+          <template v-if="project"><dt>Oppervlakte</dt><dd>{{ oppervlakte ?? 'Niet ingevuld' }}</dd></template>
           <template v-if="blok.gewijzigd_door"><dt>Ingepland door</dt><dd>{{ blok.gewijzigd_door }}</dd></template>
         </dl>
         <div class="datumvenster-knoppen">

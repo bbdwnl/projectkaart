@@ -16,6 +16,8 @@ export const DAGDELEN = ['ma', 'di', 'wo', 'do', 'vr'].flatMap(d => [`${d} ochte
 /** Het begin en het eind van elk werkuur van de dag. */
 export const BEGINTIJD = ['8:00', '9:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00']
 export const EINDTIJD = ['9:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00']
+/** Wat je aan een project doet: de keuzes bij Wat in het venster. Iets anders typ je zelf (beslissing 58). */
+export const WERKSOORTEN = ['Vlekkenplan', 'Look en Feel', 'Adviesplattegrond', 'VO', 'DO', 'UO']
 /** Meer uren in één blok laat de database niet toe (een jaar werk). */
 export const MAX_UREN = 2000
 
