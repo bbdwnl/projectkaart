@@ -5,7 +5,7 @@ import { begin, einde } from '~/lib/inplannen'
 
 // De projecten om in te plannen op Planning, te zoeken, te filteren op fase en te sorteren: boven het rooster als
 // blokjes, of rechts ernaast als lijst (staand). Een project sleep je naar iemand (de pagina doet het slepen); tik je erop
-// zonder te slepen, dan licht het op en tik je daarna op een plek. Vooraan Afwezig, voor vakantie en vrije dagen.
+// zonder te slepen, dan licht het op en tik je daarna op een plek. Vooraan Afwezig (voor het MT), voor vakantie en vrije dagen.
 const props = defineProps<{
   projecten: Project[]
   /** De blokken in beeld: hoeveel uur elk project daarin heeft, en wat het laatst is ingepland. */
@@ -16,6 +16,8 @@ const props = defineProps<{
   gekozen: string | null
   /** Rechts naast het rooster: een smalle lijst, met fase en sorteren als keuzelijst. */
   staand?: boolean
+  /** Afwezig vooraan (alleen het MT zet afwezigheid). */
+  afwezig?: boolean
 }>()
 const emit = defineEmits<{ pak: [e: PointerEvent, sleutel: string], kies: [sleutel: string] }>()
 
@@ -94,7 +96,7 @@ const toets = (e: MouseEvent, sleutel: string) => { if (e.detail === 0) emit('ki
     </div>
     <div class="ip-chips">
       <button
-        type="button" class="ip-project afwezig" :class="{ gekozen: gekozen === 'afwezig' }" :aria-pressed="gekozen === 'afwezig'"
+        v-if="afwezig" type="button" class="ip-project afwezig" :class="{ gekozen: gekozen === 'afwezig' }" :aria-pressed="gekozen === 'afwezig'"
         title="Vakantie, vrij of ziek: telt niet als beschikbare tijd" @pointerdown="emit('pak', $event, 'afwezig')" @click="toets($event, 'afwezig')"
       >
         <b>Afwezig</b>

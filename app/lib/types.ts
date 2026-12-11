@@ -323,6 +323,18 @@ export interface Blok {
   notitie: string | null
   gewijzigd_door?: string | null
   gewijzigd_op?: string | null
+  /**
+   * Door het MT gemaakt of het laatst gewijzigd (beslissing 57): dan kan alleen het MT het nog wijzigen. Wat iemand bij
+   * zichzelf plant, is false. Vult de database in.
+   */
+  van_mt?: boolean
+  /** Alleen in de app: een vast vrij dagdeel uit iemands werkweek, geen rij in de database. Telt als afwezig. */
+  vrij?: boolean
 }
+/**
+ * Hoeveel uur iemand op Planning per week werkt, en welke dagdelen vast vrij zijn: 0 = maandagochtend, 1 =
+ * maandagmiddag, … 9 = vrijdagmiddag. Zonder werkweek: 40 uur, niets vrij.
+ */
+export interface Werkweek { naam: string, uren: number, vrij: number[] }
 /** Wat de app opslaat; tot en wie en wanneer vult de database in. */
 export type BlokInvoer = Pick<Blok, 'id' | 'persoon' | 'project_id' | 'van' | 'van_uur' | 'uren' | 'notitie'>

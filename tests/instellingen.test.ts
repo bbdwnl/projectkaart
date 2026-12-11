@@ -45,6 +45,23 @@ describe('instellingen', () => {
     expect(lees('mensen', { planning: [' Tess ', 'tess', 'Nora', ''] }).planning).toEqual(['Tess', 'Nora'])
   })
 
+  it('neemt de werkweken gecontroleerd over: hele uren van 1 tot 40, vrije dagdelen 0 tot 9, een naam één keer', () => {
+    expect(standaard().mensen.werkweken).toEqual([])
+    expect(lees('mensen', { planning: ['Nuria'] }).werkweken).toEqual([])
+    expect(lees('mensen', { werkweken: [
+      { naam: ' Nuria ', uren: 36, vrij: [9, 9, 12, -1, 'vr'] },
+      { naam: 'nuria', uren: 20, vrij: [] },
+      { naam: 'Tess', uren: 41, vrij: [] },
+      { naam: 'Nora', uren: 32.5, vrij: [] },
+      { naam: 'Sanne', uren: 40, vrij: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+      { naam: 'Ruben', uren: 40 },
+    ] }).werkweken).toEqual([
+      { naam: 'Nuria', uren: 36, vrij: [9] },
+      { naam: 'Sanne', uren: 40, vrij: [] },
+      { naam: 'Ruben', uren: 40, vrij: [] },
+    ])
+  })
+
   it('valt terug op de standaard bij een rij die niet klopt', () => {
     expect(lees('labels', 'kapot')).toEqual(standaard().labels)
     expect(lees('takenpakket', { lead: 'geen lijst' }).lead).toEqual(standaard().takenpakket.lead)

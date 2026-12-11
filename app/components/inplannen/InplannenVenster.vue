@@ -6,7 +6,8 @@ import { begin, beginTekst, BEGINTIJD, botst, dagTekst, duur, einde, MAX_UREN, m
 
 // Het venster van Planning. Nieuw: hoeveel (uren, dagdelen of dagen), wie, wanneer en wat. Een bestaand blok: hetzelfde,
 // met Weghalen en Naar de kaart. Staat er op dat moment al werk dat kan opschuiven, dan kies je hier tussen invullen en
-// tussenvoegen, met eronder wat er dan gebeurt. Wie niet plant, ziet alleen de gegevens.
+// tussenvoegen, met eronder wat er dan gebeurt (alleen het MT: wie zelf plant, vult alleen de open plekken). Wie niet
+// plant, ziet alleen de gegevens.
 export type Open =
   | { soort: 'nieuw', project_id: string | null, persoon: string, start: number }
   | { soort: 'blok', blok: Blok, persoon?: string, start?: number }
@@ -17,6 +18,8 @@ const props = defineProps<{
   projecten: Map<string, Project>
   mensen: string[]
   bewerken: boolean
+  /** Het MT plant: dan kan het ook tussenvoegen (anderen schuiven op). */
+  mt: boolean
   /** De dagen waarvan de pagina de blokken heeft: alleen daarbinnen ziet het venster wat er al staat. */
   bereik: { van: IsoDatum, tot: IsoDatum }
 }>()
@@ -93,8 +96,9 @@ let teller = 0
 const proefId = () => `proef-${++teller}`
 const invullen = computed(() => (geldig.value ? plaats(props.blokken, plaatsing.value, 'invullen', proefId) : null))
 const tussen = computed(() => (geldig.value && bezet.value ? plaats(props.blokken, plaatsing.value, 'tussenvoegen', proefId) : null))
-/** Alleen een keuze als tussenvoegen echt iets opschuift (afwezigheid schuift nooit). */
-const keuze = computed(() => (tussen.value?.opgeschoven ?? 0) > 0)
+/** Alleen een keuze als tussenvoegen echt iets opschuift (afwezigheid en vrije tijd schuiven nooit), en alleen voor het MT. */
+const keuze = computed(() => props.mt && (tussen.value?.opgeschoven ?? 0) > 0)
+const bezetTekst = computed(() => ((tussen.value?.opgeschoven ?? 0) > 0 ? 'Daar staat al werk: het komt in de eerste vrije uren. ' : `${persoon.value} is dan afwezig of vrij. `))
 const ongewijzigd = computed(() => !!blok.value && blok.value.persoon === persoon.value && begin(blok.value) === vanaf.value
   && blok.value.uren === uren.value && (blok.value.notitie ?? '') === notitie.value.trim())
 
@@ -196,7 +200,7 @@ function weg() {
             <span><b>Tussenvoegen</b>: het begint precies daar, en wat in de weg staat schuift op.<small>{{ zinTussen }}</small></span>
           </label>
         </fieldset>
-        <p v-else-if="geldig" class="ip-zin"><template v-if="bezet">{{ persoon }} is dan afwezig. </template>{{ duur(uren) }}: {{ zinInvullen }}</p>
+        <p v-else-if="geldig" class="ip-zin"><template v-if="bezet">{{ bezetTekst }}</template>{{ duur(uren) }}: {{ zinInvullen }}</p>
 
         <div class="datumvenster-knoppen">
           <button type="submit" class="knop zwart" :disabled="!geldig">{{ open.soort === 'nieuw' ? 'Inplannen' : 'Opslaan' }}</button>

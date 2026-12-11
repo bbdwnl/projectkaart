@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import type { Discipline, Fase, ProjectDatums, Rol, Soort, Subfase } from './types'
+import type { Discipline, Fase, ProjectDatums, Rol, Soort, Subfase, Werkweek } from './types'
 
 // De keuzelijsten hieronder zijn de standaard. Onder Instellingen past het MT ze aan; de app zet die versie er na het
 // inloggen overheen (pasToe in instellingen.ts). Daarom reactive: elk scherm volgt een wijziging vanzelf.
@@ -126,6 +126,8 @@ export const SUBFASEN: { id: Subfase, naam: string }[] = reactive([
 export const BUDDIES: string[] = reactive(['Michiel', 'Benno', 'Ad', 'Jeroen', 'Peter'])
 /** Wie je inplant op Planning: de tekenaars en interieur (beslissing 56). Het MT vult de lijst onder Instellingen. */
 export const PLANMENSEN: string[] = reactive([])
+/** Hoeveel uur zij per week werken en welke dagdelen vast vrij zijn (beslissing 57). Wie er niet in staat: 40 uur. */
+export const WERKWEKEN: Werkweek[] = reactive([])
 
 /** De vaste disciplines in de uitvoering, elk met één leverancier (uit het prototype). */
 export const DISCIPLINES: { id: Discipline, naam: string }[] = reactive([

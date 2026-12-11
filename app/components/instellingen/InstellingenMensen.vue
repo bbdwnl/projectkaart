@@ -34,6 +34,7 @@ const { concept, gewijzigd, bezig, isMt, opgeslagen, opslaan, standaardTerug, he
         <span class="tab">Planning</span>
         <p class="klein">Wie je inplant onder Planning: de tekenaars en interieur, in deze volgorde. De planning hangt aan de naam: hernoem je iemand, dan blijft wat er al stond onder de oude naam.</p>
         <InstellingenNamen v-model="concept.planning" label="Planning" voorbeeld="Naam" />
+        <InstellingenWerkweken v-model="concept.werkweken" :namen="concept.planning" />
       </div>
     </fieldset>
     <InstellingenOpslaan :gewijzigd="gewijzigd" :bezig="bezig" :is-mt="isMt" :opgeslagen="opgeslagen" @opslaan="opslaan" @herstel="herstel" @standaard="standaardTerug" />

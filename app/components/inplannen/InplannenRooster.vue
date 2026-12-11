@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { Blok, Project } from '~/lib/types'
+import type { Blok, Project, Werkweek } from '~/lib/types'
 import { faseKleur } from '~/lib/fasen'
-import { banen, begin, bezetting, dagTekst, duur, einde, periode, UREN_PER_DAG, weekNr, werkdag } from '~/lib/inplannen'
+import { banen, begin, bezetting, dagTekst, duur, einde, periode, UREN_PER_DAG, vrijeTijd, weekNr, werkdag } from '~/lib/inplannen'
 
 // Het rooster van Planning, in de opmaak van het planningsoverzicht: per persoon een rij, de werkdagen naast elkaar
 // (met een lijn tussen ochtend en middag), de blokken als kaartjes. Het rooster rekent een plek op het scherm om naar
-// een persoon en een moment (plekBij); het slepen zelf doet de pagina.
+// een persoon en een moment (plekBij); het slepen zelf doet de pagina. Vaste vrije dagdelen staan gearceerd in de rij;
+// een blok dat je niet mag wijzigen (van het MT, of van een ander) blijft staan en opent bij een klik.
 export interface Rij { naam: string, oud: boolean, ik: boolean }
 export interface Voorbeeld { persoon: string, start: number, uren: number, botst: boolean }
 export type Gereedschap = 'verplaatsen' | 'knippen' | 'weghalen'
@@ -26,6 +27,10 @@ const props = defineProps<{
   gesleept: string | null
   /** Er is een project gekozen: een klik op een lege plek plant het daar in. */
   kiezen: boolean
+  /** Mag deze gebruiker dit blok wijzigen (verslepen, rekken, knippen, weghalen)? */
+  mag: (b: Blok) => boolean
+  /** De werkweek per persoon: uren per week en vaste vrije dagdelen. */
+  werkweken: Map<string, Werkweek>
 }>()
 const emit = defineEmits<{
   pak: [e: PointerEvent, b: Blok, soort: 'blok' | 'rek']
@@ -51,7 +56,9 @@ const inBeeld = (b: Blok) => einde(b) > van.value && begin(b) < tot.value
 const perRij = computed(() => new Map(props.rijen.map((r) => {
   const bs = props.blokken.filter(b => b.persoon === r.naam && inBeeld(b))
   const { baan, aantal } = banen(bs)
-  return [r.naam, { bs, baan, aantal, ...bezetting(props.blokken, r.naam, van.value, tot.value) }]
+  const week = props.werkweken.get(r.naam)
+  const vrij = week ? vrijeTijd(week.vrij, van.value, tot.value) : []
+  return [r.naam, { bs, baan, aantal, vrij, ...bezetting(props.blokken, r.naam, van.value, tot.value, week) }]
 })))
 const hoogte = (naam: string) => `${12 + (perRij.value.get(naam)?.aantal ?? 1) * RIJ}px`
 
@@ -88,16 +95,17 @@ defineExpose({ plekBij, momentBij })
 const knip = ref<{ id: string, m: number } | null>(null)
 function knipLijn(e: PointerEvent, b: Blok) {
   const m = momentBij(e.clientX)
-  if (props.gereedschap !== 'knippen' || m === null || b.uren < 2) return (knip.value = null)
+  if (props.gereedschap !== 'knippen' || m === null || b.uren < 2 || !props.mag(b)) return (knip.value = null)
   knip.value = { id: b.id, m: Math.max(begin(b) + 1, Math.min(einde(b) - 1, Math.round(m))) }
 }
 
+const pakbaar = (b: Blok) => props.bewerken && props.gereedschap === 'verplaatsen' && props.mag(b)
 function neer(e: PointerEvent, b: Blok) {
-  if (props.bewerken && props.gereedschap === 'verplaatsen') emit('pak', e, b, 'blok')
+  if (pakbaar(b)) emit('pak', e, b, 'blok')
 }
 function klik(e: MouseEvent, b: Blok) {
   // Verplaatsen met bewerken loopt via neer (de pagina ziet of het een klik of slepen was).
-  if (props.bewerken && props.gereedschap === 'verplaatsen') return
+  if (pakbaar(b)) return
   emit('klik', b, momentBij(e.clientX) ?? begin(b))
 }
 function leeg(e: MouseEvent, persoon: string) {
@@ -107,16 +115,19 @@ function leeg(e: MouseEvent, persoon: string) {
 </script>
 
 <template>
-  <div class="plan ip-rooster" :class="[`ip-${gereedschap}`, { 'ip-bewerk': bewerken, 'ip-kiezen': kiezen }]" :style="{ '--ip-dagen': dagen.length }">
+  <div class="plan ip-rooster" :class="[`ip-${gereedschap}`, { 'ip-bewerk': bewerken, 'ip-kiezen': kiezen, 'ip-veel': dagen.length > 10 }]" :style="{ '--ip-dagen': dagen.length }">
     <div class="plan-scroll">
       <div class="plan-in ip-in">
         <div class="plan-rij plan-kop ip-kop">
           <div class="plan-lbl"><small>{{ kopLabel }}</small></div>
           <div class="plan-spoor ip-dagen">
             <div v-for="d in dagen" :key="d.i" class="ip-dag" :class="{ maandag: d.maandag, vandaag: d.vandaag }" :style="{ left: `${pos((eerste + d.i) * UREN_PER_DAG)}%`, width: `${100 / dagen.length}%` }">
-              <span v-if="d.maandag || d.i === 0" class="ip-week">week {{ d.week }}</span>
-              <b>{{ dagTekst(d.d).split(' ').slice(0, 2).join(' ') }}</b>
-              <small v-if="dagen.length <= 10 || d.i === 0 || d.d.getDate() === 1">{{ dagTekst(d.d).split(' ')[2] }}</small>
+              <span v-if="d.maandag || d.i === 0" class="ip-week">{{ dagen.length > 10 ? 'wk' : 'week' }} {{ d.week }}</span>
+              <template v-if="dagen.length > 10"><b>{{ d.d.getDate() }}</b><small>{{ dagTekst(d.d).split(' ')[0] }}</small></template>
+              <template v-else>
+                <b>{{ dagTekst(d.d).split(' ').slice(0, 2).join(' ') }}</b>
+                <small>{{ dagTekst(d.d).split(' ')[2] }}</small>
+              </template>
             </div>
           </div>
         </div>
@@ -136,16 +147,20 @@ function leeg(e: MouseEvent, persoon: string) {
               v-for="d in dagen" :key="d.i" class="ip-vak" :class="{ maandag: d.maandag, vandaag: d.vandaag }"
               :style="{ left: `${pos((eerste + d.i) * UREN_PER_DAG)}%`, width: `${100 / dagen.length}%` }"
             />
+            <i
+              v-for="[a, z] in perRij.get(r.naam)!.vrij" :key="a" class="ip-vrij" title="Vast vrij"
+              :style="{ left: `${pos(a)}%`, width: `${pos(z) - pos(a)}%` }"
+            />
             <div
               v-for="b in perRij.get(r.naam)!.bs" :key="b.id" class="ip-blok"
-              :class="{ afwezig: !b.project_id, 'door-links': begin(b) < van, 'door-rechts': einde(b) > tot, licht: gesleept === b.id }"
+              :class="{ afwezig: !b.project_id, 'door-links': begin(b) < van, 'door-rechts': einde(b) > tot, licht: gesleept === b.id, vast: bewerken && !mag(b) }"
               :style="stijl(b, perRij.get(r.naam)!.baan.get(b.id) ?? 0)" :title="titel(b)"
               @pointerdown="neer($event, b)" @pointermove="knipLijn($event, b)" @pointerleave="knip = null" @click.stop="klik($event, b)"
             >
               <b>{{ b.project_id ? naam(b) : b.notitie || 'Afwezig' }}</b>
               <small>{{ b.uren }}u</small>
               <i v-if="knip?.id === b.id" class="ip-knip" :style="{ left: `${(knip.m - begin(b)) / b.uren * 100}%` }" aria-hidden="true" />
-              <span v-if="bewerken && gereedschap === 'verplaatsen' && einde(b) <= tot" class="ip-rek" title="Sleep om korter of langer te maken" @pointerdown.stop="emit('pak', $event, b, 'rek')" @click.stop />
+              <span v-if="pakbaar(b) && einde(b) <= tot" class="ip-rek" title="Sleep om korter of langer te maken" @pointerdown.stop="emit('pak', $event, b, 'rek')" @click.stop />
             </div>
             <div
               v-if="voorbeeld?.persoon === r.naam" class="ip-voorbeeld" :class="{ botst: voorbeeld.botst }"

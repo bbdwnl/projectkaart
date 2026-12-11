@@ -1,4 +1,4 @@
-import type { Blok } from './types'
+import type { Blok, Werkweek } from './types'
 import { naarDatum, naarIso } from './datum'
 
 // Planning (beslissing 56): wie wanneer aan welk project werkt. Alles rekent in werkuren op één as zonder weekend: een
@@ -10,6 +10,9 @@ import { naarDatum, naarIso } from './datum'
 
 export const UREN_PER_DAG = 8
 export const UREN_PER_DAGDEEL = 4
+export const UREN_PER_WEEK = 5 * UREN_PER_DAG
+/** Ma ochtend, ma middag, … vr middag: de tien dagdelen van een werkweek (Werkweek.vrij). */
+export const DAGDELEN = ['ma', 'di', 'wo', 'do', 'vr'].flatMap(d => [`${d} ochtend`, `${d} middag`])
 /** Het begin en het eind van elk werkuur van de dag. */
 export const BEGINTIJD = ['8:00', '9:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00']
 export const EINDTIJD = ['9:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00']
@@ -203,16 +206,63 @@ export function banen(blokken: Blok[]): { baan: Map<string, number>, aantal: num
   return { baan, aantal: Math.max(1, eindes.length) }
 }
 
-/** Uren van een persoon in een periode: aan projecten, afwezig, en wat er beschikbaar is (de periode min afwezig). */
-export function bezetting(alle: Blok[], persoon: string, van: number, tot: number) {
+// ---------- de werkweek: uren en vaste vrije dagdelen (beslissing 57) ----------
+
+/** De werkweek van iemand: wat het MT instelde, anders 40 uur zonder vrije dagdelen. */
+export function werkweekVan(weken: Werkweek[], naam: string): Werkweek {
+  return weken.find(w => w.naam.toLowerCase() === naam.toLowerCase()) ?? { naam, uren: UREN_PER_WEEK, vrij: [] }
+}
+
+/** De vaste vrije tijd in een periode, als aaneengesloten stukken (vr middag en ma ochtend lopen in elkaar over). */
+export function vrijeTijd(vrij: number[], van: number, tot: number): Stuk[] {
+  const dagdelen = [...new Set(vrij)].filter(i => i >= 0 && i < 10).sort((a, b) => a - b)
+  // Alles vrij kan niet (dan is er nooit plek): dan telt het niet.
+  if (!dagdelen.length || dagdelen.length >= 10) return []
+  const uit: Stuk[] = []
+  for (let week = maandagVan(Math.floor(van / UREN_PER_DAG)); week * UREN_PER_DAG < tot; week += 5) {
+    for (const i of dagdelen) {
+      const s = Math.max(van, (week + Math.floor(i / 2)) * UREN_PER_DAG + (i % 2) * UREN_PER_DAGDEEL)
+      const e = Math.min(tot, (week + Math.floor(i / 2)) * UREN_PER_DAG + (i % 2 + 1) * UREN_PER_DAGDEEL)
+      if (e <= s) continue
+      const vorig = uit.at(-1)
+      if (vorig && vorig[1] === s) vorig[1] = e
+      else uit.push([s, e])
+    }
+  }
+  return uit
+}
+
+/**
+ * De vaste vrije tijd als blokken zonder project, zodat invullen, tussenvoegen en rekken er net zo omheen gaan als om
+ * afwezig. Ze zijn er alleen in de app (vrij: true) en komen nooit in een wijziging terecht.
+ */
+export function vrijeBlokken(persoon: string, stukken: Stuk[]): Blok[] {
+  return stukken.map(([s, e]) => ({ ...metPlek({ id: `vrij:${persoon}:${s}`, persoon, project_id: null, notitie: 'Vrij' }, s, e - s), vrij: true }))
+}
+
+/**
+ * Uren van een persoon in een periode: aan projecten, afwezig, en wat er beschikbaar is. Beschikbaar is de werktijd
+ * buiten de vaste vrije dagdelen en buiten afwezig, naar rato van de uren die buiten de vrije dagdelen nog over zijn
+ * (32 uur met één vrij dagdeel is 32 van de 36; 20 uur en twee dagen vrij is de helft van drie dagen). Afwezig op een
+ * vast vrij dagdeel telt niet dubbel. Zo kloppen ook maanden met vier of vijf vrijdagen precies. Geef alleen echte
+ * blokken mee (niet de vrije).
+ */
+export function bezetting(alle: Blok[], persoon: string, van: number, tot: number, week: Pick<Werkweek, 'uren' | 'vrij'> = { uren: UREN_PER_WEEK, vrij: [] }) {
+  const vrij = vrijeTijd(week.vrij, van, tot)
+  const inVrij = (s: number, e: number) => vrij.reduce((n, [a, z]) => n + Math.max(0, Math.min(e, z) - Math.max(s, a)), 0)
   let gepland = 0
   let afwezig = 0
   for (const b of vanPersoon(alle, persoon)) {
-    const n = Math.max(0, Math.min(einde(b), tot) - Math.max(begin(b), van))
-    if (b.project_id === null) afwezig += n
-    else gepland += n
+    if (b.vrij) continue
+    const s = Math.max(begin(b), van)
+    const e = Math.min(einde(b), tot)
+    if (e <= s) continue
+    if (b.project_id === null) afwezig += e - s - inVrij(s, e)
+    else gepland += e - s
   }
-  return { gepland, afwezig, beschikbaar: Math.max(0, tot - van - afwezig) }
+  const buitenVrij = UREN_PER_WEEK - (vrij.length ? new Set(week.vrij).size * UREN_PER_DAGDEEL : 0)
+  const deel = Math.min(1, week.uren / buitenVrij)
+  return { gepland, afwezig, beschikbaar: Math.max(0, Math.round((tot - van - inVrij(van, tot) - afwezig) * deel)) }
 }
 
 // ---------- in woorden ----------
@@ -227,8 +277,17 @@ export function weekNr(d: Date): number {
 /** De maandag van de week van een werkdag. */
 export const maandagVan = (nr: number) => nr - (((nr % 5) + 5) % 5)
 
+/** De werkdagen van de maand waarin een datum valt: de eerste (als werkdagnummer) en hoeveel het er zijn. */
+export function maandVan(d: Date): { eerste: number, dagen: number } {
+  const eerste = werkdagNr(new Date(d.getFullYear(), d.getMonth(), 1))
+  return { eerste, dagen: werkdagNr(new Date(d.getFullYear(), d.getMonth() + 1, 1)) - eerste }
+}
+
 const DAGNAAM = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za']
 const MAAND = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
+const MAANDNAAM = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december']
+/** "december 2026" */
+export const maandTekst = (d: Date) => `${MAANDNAAM[d.getMonth()]} ${d.getFullYear()}`
 /** "di 8 dec" */
 export const dagTekst = (d: Date) => `${DAGNAAM[d.getDay()]} ${d.getDate()} ${MAAND[d.getMonth()]}`
 

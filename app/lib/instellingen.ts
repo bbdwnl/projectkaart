@@ -1,5 +1,5 @@
-import type { Fase, Rol, Status } from './types'
-import { BUDDIES, DISCIPLINES, EIGENAREN, EISEN, FASEN, MENSEN, PLANMENSEN, ROLLEN, SOORTEN, SUBFASEN, type Eis } from './fasen'
+import type { Fase, Rol, Status, Werkweek } from './types'
+import { BUDDIES, DISCIPLINES, EIGENAREN, EISEN, FASEN, MENSEN, PLANMENSEN, ROLLEN, SOORTEN, SUBFASEN, WERKWEKEN, type Eis } from './fasen'
 import { LIJSTEN, VERVALLEN, type DeadlineRegel, type Takengroep, type VervallenTaak } from './taken'
 import { STATUSSEN } from './taak'
 
@@ -21,7 +21,7 @@ export const STATUS_IDS: Status[] = ['niet_gestart', 'loopt', 'concept', 'defini
 export interface Keuze { id: string, naam: string }
 
 export interface Instellingen {
-  mensen: { rollen: Record<Rol, string[]>, eigenaren: string[], buddies: string[], planning: string[] }
+  mensen: { rollen: Record<Rol, string[]>, eigenaren: string[], buddies: string[], planning: string[], werkweken: Werkweek[] }
   labels: {
     statussen: Record<Status, string>
     fasen: Record<Fase, { naam: string, wat: string, kleur: string }>
@@ -50,7 +50,7 @@ export function huidig(): Instellingen {
   const kopie = <T>(v: T): T => JSON.parse(JSON.stringify(v))
   const per = <K extends string, V>(ids: K[], f: (id: K) => V) => Object.fromEntries(ids.map(id => [id, f(id)])) as Record<K, V>
   return kopie({
-    mensen: { rollen: per(ROL_IDS, r => MENSEN[r]), eigenaren: EIGENAREN, buddies: BUDDIES, planning: PLANMENSEN },
+    mensen: { rollen: per(ROL_IDS, r => MENSEN[r]), eigenaren: EIGENAREN, buddies: BUDDIES, planning: PLANMENSEN, werkweken: WERKWEKEN },
     labels: {
       statussen: per(STATUS_IDS, s => STATUSSEN.find(x => x.id === s)!.naam),
       fasen: per(FASE_IDS, f => { const i = FASEN.find(x => x.id === f)!; return { naam: i.naam, wat: i.wat, kleur: i.kleur } }),
@@ -86,6 +86,24 @@ function namen(v: unknown): string[] | null {
   for (const n of v) {
     const t = tekst(n, 80)
     if (t && !uit.some(x => x.toLowerCase() === t.toLowerCase())) uit.push(t)
+  }
+  return uit.slice(0, 100)
+}
+
+/**
+ * Werkweken op Planning: per naam (één keer, hoofdletters tellen niet) de uren per week (1 tot 40, hele uren) en de
+ * vaste vrije dagdelen (0 tot 9, elk één keer; minstens één dagdeel blijft over).
+ */
+function werkweken(v: unknown): Werkweek[] | null {
+  if (!Array.isArray(v)) return null
+  const uit: Werkweek[] = []
+  for (const w of v) {
+    if (!isObject(w)) continue
+    const naam = tekst(w.naam, 80)
+    const uren = Number.isInteger(w.uren) && (w.uren as number) >= 1 && (w.uren as number) <= 40 ? w.uren as number : null
+    if (!naam || uren === null || uit.some(x => x.naam.toLowerCase() === naam.toLowerCase())) continue
+    const vrij = Array.isArray(w.vrij) ? [...new Set(w.vrij.filter((i): i is number => Number.isInteger(i) && i >= 0 && i <= 9))].sort((a, b) => a - b) : []
+    uit.push({ naam, uren, vrij: vrij.length < 10 ? vrij : [] })
   }
   return uit.slice(0, 100)
 }
@@ -183,6 +201,7 @@ export function lees<S extends Sleutel>(sleutel: S, waarde: unknown): Instelling
         eigenaren: namen(w.eigenaren) ?? s.eigenaren,
         buddies: namen(w.buddies) ?? s.buddies,
         planning: namen(w.planning) ?? s.planning,
+        werkweken: werkweken(w.werkweken) ?? s.werkweken,
       } as Instellingen[S]
     }
     case 'labels': {
@@ -238,6 +257,7 @@ export function pasToe(rijen: { sleutel: string, waarde: unknown }[]) {
   vervang(EIGENAREN, m.eigenaren)
   vervang(BUDDIES, m.buddies)
   vervang(PLANMENSEN, m.planning)
+  vervang(WERKWEKEN, m.werkweken)
 
   const l = van('labels')
   for (const s of STATUSSEN) s.naam = l.statussen[s.id]

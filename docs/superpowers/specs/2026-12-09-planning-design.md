@@ -131,3 +131,16 @@ wijzigingen één voor één terug.
 - De mensen staan in een nieuwe lijst onder Instellingen → Mensen (leeg tot het MT hem vult).
 - Live bijwerken, de melding met Ongedaan maken, en de eigen rij gemarkeerd.
 - Een wijziging gaat in één keer naar de database (functie planning_wijzigen): half verschoven kan niet.
+
+## Aanvulling 11-12-2026 (beslissing 57)
+
+- **Werkweek per persoon** (Instellingen → Mensen → Planning): uren per week (1–40, standaard 40) en vaste vrije
+  dagdelen (0–9: ma ochtend … vr middag). Een vrij dagdeel telt in het rooster als afwezig (gearceerd); invullen,
+  tussenvoegen, rekken en botsen rekenen ermee. Beschikbaar = (werktijd − vrije tijd − afwezig in de periode) × uren /
+  (40 − vrije uren per week), hoogstens 1 als factor, afgerond.
+- **Maand** in plaats van 4 weken: de werkdagen van de kalendermaand; `?weken=maand&week=<een dag in die maand>`.
+- **Zelf plannen**: wie op Planning staat (zelfde voornaam als in het profiel, en geen ander profiel met die voornaam)
+  plant bij zichzelf, onder de naam precies zoals in de lijst, alleen invullen en alleen projecten. Blokken met `van_mt` (het MT maakte of wijzigde ze het laatst) wijzigt alleen het MT. De database
+  bewaakt het (RLS, trigger `planning_bijwerken`, `planning_wijzigen`); de app laat het zien (vaste blokken openen ter
+  inzage, geen Afwezig en geen Tussenvoegen).
+

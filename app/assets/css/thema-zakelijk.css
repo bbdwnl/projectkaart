@@ -312,6 +312,8 @@
   & .ip-dag,& .ip-vak{border-left-color:var(--lijn)}
   & .ip-dag.maandag,& .ip-vak.maandag{border-left-color:#b9bfb9}
   & .ip-vak.vandaag{background-color:var(--tint-nu)}
+  & .inst-werkweken{border-top-color:var(--lijn)}
+  & .ip-vrij{background:repeating-linear-gradient(135deg,rgba(17,17,17,.07) 0 3px,transparent 3px 8px)}
   & .ip-manier label{border:var(--rand-sterk)}
 
   @media (max-width:760px){

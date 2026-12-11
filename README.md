@@ -156,6 +156,11 @@ die een collega al heeft; daarna wijzigt alleen een beheerder hem (stap 5), zoda
    deployen. Daarna zet iemand van het MT onder Instellingen → Mensen bij **Planning** de namen van de tekenaars en
    interieur, in de volgorde van de rijen. Op `/planning` sleept het MT projecten naar mensen; de rest kijkt mee.
 
+10. **Werkweek, maand en zelf plannen (beslissing 57).** Eerst de migratie `20261211120000_planning_zelf.sql`
+    (`supabase db push`), dan de app deployen. Daarna zet iemand van het MT onder Instellingen → Mensen → Planning per
+    persoon de uren per week (standaard 40) en eventueel vaste vrije dagdelen. Wie op Planning staat met dezelfde
+    voornaam als in het eigen profiel, plant daarna zelf bij zichzelf in de open plekken.
+
 ## Opbouw
 
 | Map | Wat |

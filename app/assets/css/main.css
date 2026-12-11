@@ -808,6 +808,7 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .ip-vak{position:absolute;top:0;bottom:0;border-left:1px solid #ececE6;background:linear-gradient(90deg,transparent calc(50% - .5px),#f3f3ef calc(50% - .5px),#f3f3ef calc(50% + .5px),transparent calc(50% + .5px))}
 .ip-vak.maandag{border-left-color:#c9c9c2}
 .ip-vak.vandaag{background-color:#eef5f7}
+.ip-vrij{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(17,17,17,.075) 0 4px,transparent 4px 9px);pointer-events:none}
 .ip-blok{--fase:var(--stil);position:absolute;height:var(--ip-blok);display:flex;align-items:center;gap:6px;padding:0 8px 0 11px;background:var(--wit);border:var(--rand);border-radius:var(--radius-s);box-shadow:inset 4px 0 0 var(--fase);font-size:12.5px;line-height:1;white-space:nowrap;overflow:hidden;z-index:1;transition:opacity .15s,box-shadow .15s}
 .ip-blok b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ip-blok small{flex:none;font-size:11px;color:var(--stil);font-variant-numeric:tabular-nums}
@@ -816,11 +817,11 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .ip-blok.door-links{border-left-style:dashed;border-top-left-radius:0;border-bottom-left-radius:0}
 .ip-blok.door-rechts{border-right-style:dashed;border-top-right-radius:0;border-bottom-right-radius:0}
 .ip-blok.licht{opacity:.3}
-.ip-rooster:not(.ip-bewerk) .ip-blok,.ip-bewerk.ip-weghalen .ip-blok{cursor:pointer}
-.ip-bewerk.ip-verplaatsen .ip-blok{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-.ip-bewerk.ip-verplaatsen .ip-blok:hover{box-shadow:inset 4px 0 0 var(--fase),var(--zacht-hoog);z-index:3}
-.ip-bewerk.ip-knippen .ip-blok{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='white' stroke='%23111' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12'/%3E%3C/g%3E%3C/svg%3E") 12 12,crosshair}
-.ip-bewerk.ip-weghalen .ip-blok:hover{background:#f6e4e0;border-color:var(--baksteen-diep);box-shadow:inset 4px 0 0 var(--baksteen)}
+.ip-rooster:not(.ip-bewerk) .ip-blok,.ip-bewerk.ip-weghalen .ip-blok,.ip-bewerk .ip-blok.vast{cursor:pointer}
+.ip-bewerk.ip-verplaatsen .ip-blok:not(.vast){cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.ip-bewerk.ip-verplaatsen .ip-blok:not(.vast):hover{box-shadow:inset 4px 0 0 var(--fase),var(--zacht-hoog);z-index:3}
+.ip-bewerk.ip-knippen .ip-blok:not(.vast){cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='white' stroke='%23111' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12'/%3E%3C/g%3E%3C/svg%3E") 12 12,crosshair}
+.ip-bewerk.ip-weghalen .ip-blok:not(.vast):hover{background:#f6e4e0;border-color:var(--baksteen-diep);box-shadow:inset 4px 0 0 var(--baksteen)}
 .ip-knip{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--zwart);pointer-events:none}
 .ip-rek{position:absolute;top:0;right:0;bottom:0;width:min(9px,30%);cursor:ew-resize;touch-action:none}
 .ip-rek::after{content:"";position:absolute;top:50%;right:3px;width:2px;height:12px;margin-top:-6px;border-radius:2px;background:var(--stil);opacity:0;transition:opacity .15s}
@@ -850,6 +851,12 @@ html.ip-sleept,html.ip-sleept *{cursor:grabbing!important;user-select:none!impor
 .ip-zin{margin:0;font-size:14px;color:var(--stil)}
 .ip-gegevens{grid-template-columns:max-content minmax(0,1fr);gap:10px 18px;align-items:baseline}
 .ip-gegevens dt{margin:0}
+/* De maand: smallere dagen, zonder uren in de blokken. */
+.ip-veel .ip-in{min-width:calc(var(--plan-lbl) + var(--ip-dagen) * 34px + 18px)}
+.ip-veel .ip-dag{padding-left:4px;font-size:11px}
+.ip-veel .ip-week{left:4px;font-size:9px;letter-spacing:.04em}
+.ip-veel .ip-blok{gap:4px;padding:0 4px 0 8px;font-size:11.5px}
+.ip-veel .ip-blok small{display:none}
 @media (max-width:760px){.ip-rooster{--plan-lbl:130px}.ip-breed{display:none}.ip-in{min-width:calc(var(--plan-lbl) + var(--ip-dagen) * 52px + 18px)}.ip-velden{grid-template-columns:1fr 1fr}.ip-balk .ip-navigatie{margin-left:0}}
 @media print{.ip-projecten,.ip-balk,.ip-tip,.ip-spook{display:none}.ip-werk.ip-rechts{display:block}}
 
@@ -1325,6 +1332,19 @@ fieldset.kaal:disabled .inst-nieuw,fieldset.kaal:disabled .inst-knopjes button,f
 .inst-nieuw .knop{flex:none}
 .inst-nieuw .veld{flex:1 1 auto;min-width:0}
 .inst-labels{display:grid;gap:8px}
+/* Werkweken op Planning (beslissing 57): uren per week en tien vakjes voor de vaste vrije dagdelen */
+.inst-werkweken{display:grid;gap:10px;padding-top:12px;border-top:1px solid #ececE6}
+.inst-werkweken>.label,.inst-werkweken>.klein{margin:0}
+.inst-werkweek{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px}
+.inst-werkweek>b{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inst-uren{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--stil)}
+.inst-uren .veld{width:58px;text-align:center;font-weight:700;color:var(--zwart)}
+.inst-dagdelen{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px}
+.inst-dag{display:inline-flex;align-items:center;gap:3px}
+.inst-dag small{width:18px;font-size:11.5px;font-weight:700;color:var(--stil)}
+.inst-dag button{width:22px;height:22px;padding:0;border:var(--rand);border-radius:6px;background:var(--wit);cursor:pointer}
+.inst-dag button[aria-pressed=true]{background:repeating-linear-gradient(135deg,#cfcfc8 0 4px,var(--wit) 4px 8px)}
+fieldset.kaal:disabled .inst-dag button{cursor:default}
 .inst-labels.twee{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
 .inst-labels label{display:grid;gap:2px}
 .inst-labels .veld{width:100%}

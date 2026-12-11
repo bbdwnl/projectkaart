@@ -496,7 +496,7 @@ describe('planning', () => {
     await expect(wijzig(BENNO, [rij(B, '2026-12-12', 4)], [A])).rejects.toThrow()
     expect((await stand()).map(b => b.id)).toEqual([A])
     // Wie niet in het MT zit, krijgt een fout (en er verandert niets).
-    await expect(wijzig(MICHIEL, [], [A])).rejects.toThrow(/Alleen het MT/)
+    await expect(wijzig(MICHIEL, [], [A])).rejects.toThrow(/alleen het MT/i)
     await expect(als({ role: 'anon' }, `select public.planning_wijzigen('[]'::jsonb, '{}'::uuid[])`, [], 'anon')).rejects.toThrow()
     expect((await stand()).map(b => b.id)).toEqual([A])
     await als(BENNO, `delete from public.planning`)
@@ -506,6 +506,94 @@ describe('planning', () => {
     await expect(als(BENNO, `insert into public.planning (persoon, van, uren) values ('Tess', '2026-12-12', 4)`)).rejects.toThrow()
     await expect(als(BENNO, `insert into public.planning (persoon, van, uren) values ('Tess', '2026-12-07', 0)`)).rejects.toThrow()
     await expect(als(BENNO, `insert into public.planning (persoon, van, van_uur, uren) values ('Tess', '2026-12-07', 8, 4)`)).rejects.toThrow()
+  })
+})
+
+describe('planning: zelf plannen (beslissing 57)', () => {
+  const EIGEN = '00000000-0000-4000-8000-0000000000e1'
+  const MT_BLOK = '00000000-0000-4000-8000-0000000000e2'
+  const rij = (id: string, persoon: string, van: string, uren: number, project: string | null = projectId) => ({ id, persoon, project_id: project, van, van_uur: 0, uren, notitie: null })
+  const wijzig = (wie: object, bewaar: object[], weg: string[] = []) => als(wie, `select public.planning_wijzigen($1::jsonb, $2::uuid[])`, [JSON.stringify(bewaar), weg])
+  const blok = (id: string) => als<{ van: string, uren: number, van_mt: boolean }>(BENNO, `select van::text, uren, van_mt from public.planning where id = $1`, [id]).then(r => r[0])
+
+  beforeAll(async () => {
+    // Wie op Planning staat, zet het MT onder Instellingen → Mensen → Planning.
+    await db.query(`insert into public.instellingen (sleutel, waarde) values ('mensen', '{"planning": ["Michiel", "Tess"]}')
+      on conflict (sleutel) do update set waarde = public.instellingen.waarde || excluded.waarde`)
+  })
+
+  it('rekent momenten net zo als de app', async () => {
+    for (const [d, uur] of [[new Date(2026, 11, 7), 0], [new Date(2026, 11, 11), 5], [new Date(2024, 0, 1), 3], [new Date(2027, 2, 31), 7]] as const) {
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const [r] = await als<{ m: number }>(BENNO, `select public.planning_moment($1::date, $2) as m`, [iso, uur])
+      expect(r!.m).toBe(moment(d, uur))
+    }
+  })
+
+  it('laat een medewerker bij zichzelf een project in een open plek zetten, en houdt wat het MT plande van het MT', async () => {
+    await wijzig(BENNO, [rij(MT_BLOK, 'Michiel', '2026-12-07', 8)])
+    expect(await blok(MT_BLOK)).toMatchObject({ van_mt: true })
+    // Een open plek: dinsdag. Het blok is van Michiel zelf.
+    await wijzig(MICHIEL, [rij(EIGEN, 'Michiel', '2026-12-08', 8)])
+    expect(await blok(EIGEN)).toMatchObject({ van: '2026-12-08', van_mt: false })
+    // Over het blok van het MT heen kan niet, ook niet met een eigen blok dat verschuift.
+    await expect(wijzig(MICHIEL, [rij('00000000-0000-4000-8000-0000000000e3', 'Michiel', '2026-12-07', 4)])).rejects.toThrow(/open plek/)
+    await expect(wijzig(MICHIEL, [rij(EIGEN, 'Michiel', '2026-12-07', 8)])).rejects.toThrow(/open plek/)
+    // Bij een ander, of afwezig (dat zet het MT): niet.
+    await expect(wijzig(MICHIEL, [rij('00000000-0000-4000-8000-0000000000e4', 'Tess', '2026-12-09', 4)])).rejects.toThrow()
+    await expect(wijzig(MICHIEL, [rij('00000000-0000-4000-8000-0000000000e5', 'Michiel', '2026-12-09', 4, null)])).rejects.toThrow()
+    // Het blok van het MT wijzigen of weghalen: niet; het eigen blok verplaatsen: wel.
+    await expect(wijzig(MICHIEL, [rij(MT_BLOK, 'Michiel', '2026-12-10', 8)])).rejects.toThrow()
+    await expect(wijzig(MICHIEL, [], [MT_BLOK])).rejects.toThrow(/alleen het MT/i)
+    expect(await als(MICHIEL, `update public.planning set uren = 2 where id = $1 returning id`, [MT_BLOK])).toHaveLength(0)
+    await wijzig(MICHIEL, [rij(EIGEN, 'Michiel', '2026-12-10', 4)])
+    expect(await blok(EIGEN)).toMatchObject({ van: '2026-12-10', uren: 4, van_mt: false })
+    expect(await blok(MT_BLOK)).toMatchObject({ van: '2026-12-07', uren: 8 })
+  })
+
+  it('maakt een eigen blok van het MT zodra het MT het wijzigt, en laat het eigen blok weghalen', async () => {
+    await wijzig(BENNO, [rij(EIGEN, 'Michiel', '2026-12-11', 4)])
+    expect(await blok(EIGEN)).toMatchObject({ van_mt: true })
+    await expect(wijzig(MICHIEL, [], [EIGEN])).rejects.toThrow(/alleen het MT/i)
+    const ANDER = '00000000-0000-4000-8000-0000000000e6'
+    await wijzig(MICHIEL, [rij(ANDER, 'Michiel', '2026-12-14', 8)])
+    await wijzig(MICHIEL, [], [ANDER])
+    expect(await blok(ANDER)).toBeUndefined()
+    await als(BENNO, `delete from public.planning`)
+  })
+
+  it('plant alleen onder de naam uit de lijst, en alleen met een voornaam die niemand anders heeft', async () => {
+    const X = '00000000-0000-4000-8000-0000000000e9'
+    await wijzig(BENNO, [rij(MT_BLOK, 'Michiel', '2026-12-14', 8)])
+    // Een andere schrijfwijze is een andere rij: daar kon het MT-blok niet botsen. Dat mag dus niet.
+    await expect(wijzig(MICHIEL, [rij(X, 'michiel', '2026-12-14', 4)])).rejects.toThrow()
+    await expect(wijzig(MICHIEL, [rij(X, 'Michiel X', '2026-12-14', 4)])).rejects.toThrow()
+    await wijzig(MICHIEL, [rij(X, 'Michiel', '2026-12-15', 4)])
+    // Iemand kiest zelf de naam Michiel Nep: die neemt de rij niet over, en Michiel plant zelf even niet meer.
+    const NEP = { sub: '00000000-0000-0000-0000-000000000009', email: 'nep@bbdw.nl', app_metadata: { provider: 'email' }, user_metadata: {}, amr: ingelogd() }
+    await db.query(`insert into auth.users (id, email) values ($1, $2)`, [NEP.sub, NEP.email])
+    await als(NEP, `update public.profielen set naam = 'Michiel Nep' where id = $1`, [NEP.sub])
+    await expect(wijzig(NEP, [], [X])).rejects.toThrow(/alleen het MT/i)
+    await expect(wijzig(NEP, [rij('00000000-0000-4000-8000-0000000000ea', 'Michiel', '2026-12-16', 4)])).rejects.toThrow()
+    await expect(wijzig(MICHIEL, [rij('00000000-0000-4000-8000-0000000000ea', 'Michiel', '2026-12-16', 4)])).rejects.toThrow()
+    await db.query(`update public.profielen set naam = 'Nep' where id = $1`, [NEP.sub])
+    await wijzig(MICHIEL, [], [X])
+    expect(await blok(X)).toBeUndefined()
+    // De hulpfunctie is niet voor wie niet ingelogd is.
+    await expect(als({ role: 'anon' }, `select public.planning_moment('2026-12-14', 0)`, [], 'anon')).rejects.toThrow()
+    await als(BENNO, `delete from public.planning`)
+  })
+
+  it('laat een eigen blok verplaatsen dat in stukken om het MT heen valt, ook over zijn oude plek', async () => {
+    // Zoals plaats() het doorgeeft: eerst het blok zelf (dat zijn oude plek vrijmaakt), dan het nieuwe stuk.
+    const X = '00000000-0000-4000-8000-0000000000e7'
+    const STUK = '00000000-0000-4000-8000-0000000000e8'
+    await wijzig(BENNO, [rij(MT_BLOK, 'Michiel', '2026-12-14', 4)])
+    await wijzig(MICHIEL, [rij(X, 'Michiel', '2026-12-15', 8)])
+    await wijzig(MICHIEL, [{ ...rij(X, 'Michiel', '2026-12-14', 4), van_uur: 4 }, rij(STUK, 'Michiel', '2026-12-15', 4)])
+    expect(await blok(X)).toMatchObject({ van: '2026-12-14', uren: 4, van_mt: false })
+    expect(await blok(STUK)).toMatchObject({ van: '2026-12-15', uren: 4, van_mt: false })
+    await als(BENNO, `delete from public.planning`)
   })
 })
 
