@@ -144,3 +144,32 @@ wijzigingen één voor één terug.
   bewaakt het (RLS, trigger `planning_bijwerken`, `planning_wijzigen`); de app laat het zien (vaste blokken openen ter
   inzage, geen Afwezig en geen Tussenvoegen).
 
+
+## Aanvulling 13-12-2026 (beslissing 59)
+
+Aanleiding: Benno meldde dat Dimitry (projectmanager) niets kon op Planning: hij zag de projecten niet en kon niets
+neerzetten. Zelf plannen gold alleen voor wie een eigen rij heeft (de lijst Planning), en Dimitry staat daar niet in.
+
+Besloten (gebruiker, 13-12-2026):
+
+- **Projectmanagers plannen precies zoals het MT**: in elke rij, ook tussenvoegen en Afwezig, en ze wijzigen elk blok,
+  ook wat het MT plande. Wat zij plannen, kan degene op die rij niet aanpassen (net als bij het MT).
+- **Wie een rij heeft, vult de open plekken in de eigen rij**, zoals in beslissing 57; dat blijft zo, ook als er later
+  meer mensen op Planning komen.
+
+Mijn keuzes (gemeld, niet besproken):
+
+- **Wie projectmanager is, volgt de lijst PM onder Instellingen → Mensen**, op voornaam, net als bij de rijen: je
+  voornaam in je profiel is gelijk aan de voornaam van een naam in die lijst, en geen ander profiel heeft die
+  voornaam. Ontbreekt de lijst in de instellingen, dan geldt de standaardlijst uit de app (`MENSEN.pm`), zodat app en
+  database hetzelfde zeggen. De rol in `profielen` blijft `mt` of `medewerker`: een nieuwe rol is alleen met SQL te
+  zetten, de lijst PM houdt het MT zelf bij. Gevolg: heeft een projectmanager uit de lijst nog geen account, dan plant
+  een nieuwe collega met dezelfde voornaam als projectmanager (de README vraagt het MT de lijst bij te houden).
+- **De app vraagt de database** of je overal plant (`plant_overal()`, bij elk laden), zodat app en database het ook bij
+  een dubbele voornaam eens zijn; alleen zonder antwoord schat de app het zelf (`isProjectmanager`).
+- **De kolom `van_mt` houdt zijn naam** en betekent nu: het MT of een projectmanager maakte of wijzigde het blok het
+  laatst. Een andere naam zou de app die nog live staat breken tussen de migratie en de deploy.
+- Wie niet plant, leest boven het rooster: *Het MT en de projectmanagers plannen.*
+
+In de database: `planning_pm()` en `plant_overal()` (= `is_mt()` of een medewerker die projectmanager is) vervangen
+`is_mt()` in de rechten op `planning`, in de trigger `planning_bijwerken` en in `planning_wijzigen`.

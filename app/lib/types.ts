@@ -324,8 +324,8 @@ export interface Blok {
   gewijzigd_door?: string | null
   gewijzigd_op?: string | null
   /**
-   * Door het MT gemaakt of het laatst gewijzigd (beslissing 57): dan kan alleen het MT het nog wijzigen. Wat iemand bij
-   * zichzelf plant, is false. Vult de database in.
+   * Door het MT of een projectmanager gemaakt of het laatst gewijzigd (beslissingen 57 en 59): dan kunnen alleen zij
+   * het nog wijzigen. Wat iemand bij zichzelf plant, is false. Vult de database in.
    */
   van_mt?: boolean
   /** Alleen in de app: een vast vrij dagdeel uit iemands werkweek, geen rij in de database. Telt als afwezig. */

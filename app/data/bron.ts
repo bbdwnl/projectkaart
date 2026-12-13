@@ -78,8 +78,10 @@ export interface Bron {
   verwijderActie(id: string): Promise<void>
   /** Planning: de blokken die de periode raken (van en tot als datum, tot en met). */
   planning(van: IsoDatum, tot: IsoDatum): Promise<Blok[]>
-  /** Planning: blokken opslaan (nieuw of gewijzigd) en weghalen, in één keer. Alleen het MT. */
+  /** Planning: blokken opslaan (nieuw of gewijzigd) en weghalen, in één keer. De database bewaakt wie wat mag. */
   wijzigPlanning(w: { bewaar: BlokInvoer[], weg: string[] }): Promise<void>
+  /** Planning: plan ik overal, zoals het MT (het MT of een projectmanager, beslissing 59)? Zegt de database. */
+  plantOveral(): Promise<boolean>
 
   /** De e-mailadressen van actiehouders. */
   adressen(): Promise<Adres[]>

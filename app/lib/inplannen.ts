@@ -21,6 +21,17 @@ export const WERKSOORTEN = ['Vlekkenplan', 'Look en Feel', 'Adviesplattegrond', 
 /** Meer uren in één blok laat de database niet toe (een jaar werk). */
 export const MAX_UREN = 2000
 
+/**
+ * Plant deze naam (uit je profiel) zoals het MT, als projectmanager: je voornaam is die van een naam in de lijst PM
+ * onder Instellingen → Mensen (beslissing 59). Zoals planning_pm() in de database; die kijkt ook nog of niemand anders
+ * met een account die voornaam heeft.
+ */
+export function isProjectmanager(naam: string | null | undefined, pm: readonly string[]): boolean {
+  const voornaam = (n: string | null | undefined) => n?.trim().split(/\s+/)[0]?.toLowerCase() || null
+  const ik = voornaam(naam)
+  return !!ik && pm.some(n => voornaam(n) === ik)
+}
+
 export type Manier = 'invullen' | 'tussenvoegen'
 /** Van moment tot moment (het eind telt niet mee). */
 export type Stuk = [number, number]

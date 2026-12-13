@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { metPlek, moment } from '../app/lib/inplannen'
+import { MENSEN } from '../app/lib/fasen'
 
 // Draait de migraties en de seed op PGlite (Postgres in WASM), met een
 // minimale nabootsing van wat Supabase levert (auth.users, auth.jwt, rollen, storage).
@@ -457,6 +458,12 @@ describe('fotodossier', () => {
 })
 
 describe('planning', () => {
+  beforeAll(async () => {
+    // Michiel staat in de standaardlijst PM van de app; hier is hij gewoon medewerker (projectmanagers: beslissing 59).
+    await db.query(`insert into public.instellingen (sleutel, waarde) values ('mensen', '{"rollen": {"pm": ["Dimitry"]}}')
+      on conflict (sleutel) do update set waarde = public.instellingen.waarde || excluded.waarde`)
+  })
+
   it('laat het MT plannen en iedere medewerker kijken, en vult wie en de laatste werkdag in', async () => {
     const [b] = await als<{ id: string, tot: string, persoon: string, notitie: string | null, gewijzigd_door: string }>(BENNO,
       `insert into public.planning (persoon, project_id, van, van_uur, uren, notitie, gewijzigd_door) values (' Tess ', $1, '2026-12-11', 4, 8, '  ', 'Vervalst')
@@ -594,6 +601,94 @@ describe('planning: zelf plannen (beslissing 57)', () => {
     expect(await blok(X)).toMatchObject({ van: '2026-12-14', uren: 4, van_mt: false })
     expect(await blok(STUK)).toMatchObject({ van: '2026-12-15', uren: 4, van_mt: false })
     await als(BENNO, `delete from public.planning`)
+  })
+})
+
+describe('planning: projectmanagers plannen zoals het MT (beslissing 59)', () => {
+  const DIMITRY = { sub: '00000000-0000-0000-0000-000000000010', email: 'dimitry@bbdw.nl', app_metadata: { provider: 'email' }, user_metadata: {}, amr: ingelogd() }
+  const PM_BLOK = '00000000-0000-4000-8000-0000000000f1'
+  const MT_BLOK = '00000000-0000-4000-8000-0000000000f2'
+  const EIGEN = '00000000-0000-4000-8000-0000000000f3'
+  const rij = (id: string, persoon: string, van: string, uren: number, project: string | null = projectId) => ({ id, persoon, project_id: project, van, van_uur: 0, uren, notitie: null })
+  const wijzig = (wie: object, bewaar: object[], weg: string[] = []) => als(wie, `select public.planning_wijzigen($1::jsonb, $2::uuid[])`, [JSON.stringify(bewaar), weg])
+  const blok = (id: string) => als<{ persoon: string, van: string, uren: number, van_mt: boolean }>(BENNO, `select persoon, van::text, uren, van_mt from public.planning where id = $1`, [id]).then(r => r[0])
+  /** De lijst PM onder Instellingen → Mensen; Michiel en Tess hebben een rij. */
+  const zetPm = (pm: string[]) => db.query(`insert into public.instellingen (sleutel, waarde) values ('mensen', $1)
+    on conflict (sleutel) do update set waarde = excluded.waarde`, [JSON.stringify({ planning: ['Michiel', 'Tess'], rollen: { pm } })])
+
+  beforeAll(async () => {
+    // Dimitry is projectmanager: geen rij op Planning, niet in het MT.
+    await db.query(`insert into auth.users (id, email) values ($1, $2)`, [DIMITRY.sub, DIMITRY.email])
+    await db.query(`update public.profielen set naam = 'Dimitry' where id = $1`, [DIMITRY.sub])
+    await zetPm(['Benno', 'Dimitry'])
+  })
+
+  it('laat een projectmanager in elke rij plannen, ook afwezig en over ander werk heen; de persoon op de rij kan het niet aanpassen', async () => {
+    await wijzig(DIMITRY, [rij(PM_BLOK, 'Michiel', '2026-12-07', 8)])
+    expect(await blok(PM_BLOK)).toMatchObject({ persoon: 'Michiel', van_mt: true })
+    // Afwezig, en even overlappen (bij tussenvoegen schuiven blokken één voor één op): net als het MT.
+    await wijzig(DIMITRY, [rij('00000000-0000-4000-8000-0000000000f4', 'Tess', '2026-12-07', 8, null)])
+    await wijzig(DIMITRY, [rij('00000000-0000-4000-8000-0000000000f5', 'Tess', '2026-12-07', 4)])
+    // Michiel wijzigt het blok van Dimitry niet, haalt het niet weg en plant er niet overheen.
+    await expect(wijzig(MICHIEL, [], [PM_BLOK])).rejects.toThrow(/alleen het MT of een projectmanager/i)
+    await expect(wijzig(MICHIEL, [rij(PM_BLOK, 'Michiel', '2026-12-08', 8)])).rejects.toThrow()
+    expect(await als(MICHIEL, `update public.planning set uren = 2 where id = $1 returning id`, [PM_BLOK])).toHaveLength(0)
+    await expect(wijzig(MICHIEL, [rij(EIGEN, 'Michiel', '2026-12-07', 4)])).rejects.toThrow(/open plek/)
+    expect(await blok(PM_BLOK)).toMatchObject({ van: '2026-12-07', uren: 8 })
+    await als(BENNO, `delete from public.planning`)
+  })
+
+  it('laat een projectmanager wijzigen wat het MT of de persoon zelf plande, en het MT wat een projectmanager plande', async () => {
+    await wijzig(BENNO, [rij(MT_BLOK, 'Tess', '2026-12-14', 8)])
+    await wijzig(MICHIEL, [rij(EIGEN, 'Michiel', '2026-12-15', 4)])
+    expect(await blok(EIGEN)).toMatchObject({ van_mt: false })
+    // Wat Michiel zelf plande en Dimitry verschuift, is daarna van de projectmanager: Michiel wijzigt het niet meer.
+    await wijzig(DIMITRY, [rij(EIGEN, 'Michiel', '2026-12-17', 4)])
+    expect(await blok(EIGEN)).toMatchObject({ van: '2026-12-17', van_mt: true })
+    await expect(wijzig(MICHIEL, [rij(EIGEN, 'Michiel', '2026-12-18', 4)])).rejects.toThrow()
+    await wijzig(DIMITRY, [rij(MT_BLOK, 'Michiel', '2026-12-16', 4), rij(PM_BLOK, 'Tess', '2026-12-14', 8)], [EIGEN])
+    expect(await blok(MT_BLOK)).toMatchObject({ persoon: 'Michiel', van: '2026-12-16', uren: 4, van_mt: true })
+    expect(await blok(EIGEN)).toBeUndefined()
+    await wijzig(BENNO, [], [PM_BLOK])
+    expect(await blok(PM_BLOK)).toBeUndefined()
+    await als(BENNO, `delete from public.planning`)
+  })
+
+  it('herkent een projectmanager aan de voornaam in de lijst PM, alleen als niemand anders die voornaam heeft', async () => {
+    const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
+    const overal = (wie: object) => als<{ ja: boolean }>(wie, `select public.plant_overal() as ja`).then(r => r[0]!.ja)
+    expect([await overal(BENNO), await overal(DIMITRY), await overal(MICHIEL)]).toEqual([true, true, false])
+    // Voluit in de lijst telt ook: de voornaam beslist.
+    await zetPm(['dimitry Bakker'])
+    await wijzig(DIMITRY, [rij(id(1), 'Tess', '2026-12-07', 4)])
+    // Niet in de lijst, of een lege lijst: niet.
+    await zetPm(['Benno'])
+    await expect(wijzig(DIMITRY, [rij(id(2), 'Tess', '2026-12-08', 4)])).rejects.toThrow()
+    await zetPm([])
+    await expect(wijzig(DIMITRY, [rij(id(2), 'Tess', '2026-12-08', 4)])).rejects.toThrow()
+    // Een tweede Dimitry met een account: geen van beiden plant als projectmanager, tot de naam verschilt.
+    await zetPm(['Dimitry'])
+    const ANDER = { sub: '00000000-0000-0000-0000-000000000011', email: 'dimitry.b@bbdw.nl', app_metadata: { provider: 'email' }, user_metadata: {}, amr: ingelogd() }
+    await db.query(`insert into auth.users (id, email) values ($1, $2)`, [ANDER.sub, ANDER.email])
+    await als(ANDER, `update public.profielen set naam = 'Dimitry Bakker' where id = $1`, [ANDER.sub])
+    await expect(wijzig(DIMITRY, [rij(id(2), 'Tess', '2026-12-08', 4)])).rejects.toThrow()
+    await expect(wijzig(ANDER, [rij(id(2), 'Tess', '2026-12-08', 4)])).rejects.toThrow()
+    expect([await overal(DIMITRY), await overal(ANDER)]).toEqual([false, false])
+    await db.query(`update public.profielen set naam = 'Bakker' where id = $1`, [ANDER.sub])
+    await wijzig(DIMITRY, [rij(id(2), 'Tess', '2026-12-08', 4)])
+    // Zonder lijst PM in de instellingen geldt de standaardlijst van de app, met Michiel erin.
+    await db.query(`update public.instellingen set waarde = waarde - 'rollen' where sleutel = 'mensen'`)
+    await wijzig(MICHIEL, [rij(id(3), 'Tess', '2026-12-09', 4)])
+    expect(await blok(id(3))).toMatchObject({ van_mt: true })
+    // Niet ingelogd: niets.
+    await expect(als({ role: 'anon' }, `select public.plant_overal()`, [], 'anon')).rejects.toThrow()
+    await als(BENNO, `delete from public.planning`)
+    await zetPm(['Benno', 'Dimitry'])
+  })
+
+  it('heeft dezelfde standaardlijst PM als de app', async () => {
+    const [r] = await als<{ def: string }>(BENNO, `select pg_get_functiondef('public.planning_pm()'::regprocedure) as def`)
+    expect(r!.def).toContain(`'${JSON.stringify(MENSEN.pm)}'::jsonb`)
   })
 })
 

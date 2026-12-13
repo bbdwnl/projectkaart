@@ -161,6 +161,13 @@ die een collega al heeft; daarna wijzigt alleen een beheerder hem (stap 5), zoda
     persoon de uren per week (standaard 40) en eventueel vaste vrije dagdelen. Wie op Planning staat met dezelfde
     voornaam als in het eigen profiel, plant daarna zelf bij zichzelf in de open plekken.
 
+11. **Projectmanagers plannen zoals het MT (beslissing 59).** Eerst de migratie
+    `20261213120000_planning_projectmanagers.sql` (`supabase db push`), dan de app deployen. Wie onder Instellingen →
+    Mensen bij **Projectmanager** staat, met dezelfde voornaam als in het eigen profiel, plant daarna in elke rij.
+    Die lijst geeft nu rechten: zet er alleen mensen op die nu projectmanager zijn. Heeft iemand op de lijst nog geen
+    account, dan plant een nieuwe collega met dezelfde voornaam als projectmanager; hebben twee accounts dezelfde
+    voornaam, dan plant geen van beiden als projectmanager.
+
 ## Opbouw
 
 | Map | Wat |

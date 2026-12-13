@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { Blok, Project } from '~/lib/types'
-import { PLANMENSEN, WERKWEKEN } from '~/lib/fasen'
+import { MENSEN, PLANMENSEN, WERKWEKEN } from '~/lib/fasen'
 import { naarDatum, naarIso, plusDagen, vandaag } from '~/lib/datum'
 import { voornaam } from '~/lib/overzicht'
-import { begin, beginTekst, bezetting, botst, dagTekst, duur, einde, knip, maandagVan, maandTekst, maandVan, metPlek, metWijziging, moment, omkeren, plaats, ruimte, UREN_PER_DAG, UREN_PER_DAGDEEL, vrijeBlokken, vrijeTijd, werkdag, werkdagNr, werkweekVan, type Stuk, type Wijziging } from '~/lib/inplannen'
+import { begin, beginTekst, bezetting, botst, dagTekst, duur, einde, isProjectmanager, knip, maandagVan, maandTekst, maandVan, metPlek, metWijziging, moment, omkeren, plaats, ruimte, UREN_PER_DAG, UREN_PER_DAGDEEL, vrijeBlokken, vrijeTijd, werkdag, werkdagNr, werkweekVan, type Stuk, type Wijziging } from '~/lib/inplannen'
 import type { Gereedschap, Rij, Voorbeeld } from '~/components/inplannen/InplannenRooster.vue'
 import type { Open } from '~/components/inplannen/InplannenVenster.vue'
 
@@ -15,6 +15,8 @@ import type { Open } from '~/components/inplannen/InplannenVenster.vue'
 // Beslissing 57: iedereen heeft een werkweek (uren, vaste vrije dagdelen; onder Instellingen) en de planning gaat om
 // de vrije dagdelen heen zoals om afwezig. Wie zelf in de planning staat, zet bij zichzelf projecten in de open
 // plekken en wijzigt alleen wat hij zelf plande; wat het MT plande, blijft van het MT. Naast weken ook een maand.
+//
+// Beslissing 59: de projectmanagers (de lijst PM onder Instellingen → Mensen) plannen precies zoals het MT.
 useHead({ title: 'Planning · Projectkaart' })
 const bron = useBron()
 const { gebruiker } = useGebruiker()
@@ -27,6 +29,8 @@ const stand = ref<'laden' | 'klaar' | 'fout'>('laden')
 const fout = ref('')
 const projecten = ref<Project[]>([])
 const blokken = ref<Blok[]>([])
+/** Wat de database zegt over plant_overal(), bij elke keer laden; null als dat niet lukte. */
+const overalVolgensDb = ref<boolean | null>(null)
 const perId = computed(() => new Map(projecten.value.map(p => [p.id, p])))
 
 // ---------- de periode, in de adresbalk: 1 of 2 weken, of de maand ----------
@@ -75,8 +79,11 @@ async function laad(stil = false, meld = false) {
   if (!stil) stand.value = 'laden'
   const start = performance.now()
   try {
-    const [p, opgehaald] = await Promise.all([bron.projecten(), bron.planning(geladen.value.van, geladen.value.tot)])
+    const [p, opgehaald, o] = await Promise.all([
+      bron.projecten(), bron.planning(geladen.value.van, geladen.value.tot), bron.plantOveral().catch(() => null),
+    ])
     if (nr !== laadNr) return
+    overalVolgensDb.value = o
     let b = opgehaald
     for (const o of onderweg) if (o.klaar === null || o.klaar > start) b = metWijziging(b, o.w)
     for (let i = onderweg.length - 1; i >= 0; i--) if (onderweg[i]!.klaar !== null && onderweg[i]!.klaar! <= start) onderweg.splice(i, 1)
@@ -105,6 +112,11 @@ onMounted(() => {
 })
 onBeforeUnmount(() => schermbreedte?.removeEventListener('change', opBreedte))
 const isMt = computed(() => !!gebruiker.value?.isMt)
+/**
+ * Plant overal, zoals het MT: het MT en de projectmanagers (beslissing 59). De database beslist (plant_overal(): die
+ * kijkt ook of niemand anders je voornaam heeft); zonder antwoord de schatting van de app.
+ */
+const overal = computed(() => overalVolgensDb.value ?? (isMt.value || isProjectmanager(gebruiker.value?.naam, MENSEN.pm)))
 const ikBen = (naam: string) => {
   const ik = voornaam(gebruiker.value?.naam)?.toLowerCase()
   return !!ik && voornaam(naam)?.toLowerCase() === ik
@@ -118,11 +130,11 @@ const rijen = computed<Rij[]>(() => {
 })
 /** Mijn rij, als ik zelf in de planning sta: daar plan ik zelf (beslissing 57). */
 const ikNaam = computed(() => rijen.value.find(r => r.ik && !r.oud)?.naam ?? null)
-/** Plannen kan het MT overal, en wie in de planning staat bij zichzelf; allebei op een breed scherm. */
-const bewerken = computed(() => breed.value && (isMt.value || !!ikNaam.value))
-const magBij = (persoon: string) => isMt.value || persoon === ikNaam.value
-/** Een blok wijzigen: het MT alles, ik alleen wat ik zelf plande en het MT niet meer aanraakte. */
-const mag = (b: Pick<Blok, 'persoon' | 'van_mt' | 'vrij'>) => !b.vrij && (isMt.value || (b.persoon === ikNaam.value && !b.van_mt))
+/** Plannen kunnen het MT en de projectmanagers overal, en wie in de planning staat bij zichzelf; op een breed scherm. */
+const bewerken = computed(() => breed.value && (overal.value || !!ikNaam.value))
+const magBij = (persoon: string) => overal.value || persoon === ikNaam.value
+/** Een blok wijzigen: het MT en de projectmanagers alles, ik alleen wat ik zelf plande en zij niet meer aanraakten. */
+const mag = (b: Pick<Blok, 'persoon' | 'van_mt' | 'vrij'>) => !b.vrij && (overal.value || (b.persoon === ikNaam.value && !b.van_mt))
 
 // ---------- de werkweken: uren en vaste vrije dagdelen ----------
 const werkweek = (naam: string) => werkweekVan(WERKWEKEN, naam)
@@ -185,10 +197,10 @@ function maakOngedaan() {
   const laatste = terug.value.at(-1)
   if (!laatste) return
   terug.value = terug.value.slice(0, -1)
-  // Heeft het MT intussen iets van deze stap gewijzigd, dan is hij niet meer van mij om terug te draaien.
+  // Heeft het MT of een projectmanager intussen iets van deze stap gewijzigd, dan is hij niet meer van mij om terug te draaien.
   const nu = new Map(blokken.value.map(b => [b.id, b]))
   if ([...laatste.w.weg, ...laatste.w.bewaar.map(b => b.id)].some(id => nu.has(id) && !mag(nu.get(id)!))) {
-    return toon('Dat kan niet meer ongedaan: het MT heeft het intussen gewijzigd.')
+    return toon('Dat kan niet meer ongedaan: het MT of een projectmanager heeft het intussen gewijzigd.')
   }
   voerUit(laatste.w, laatste.wat, laatste)
 }
@@ -202,10 +214,10 @@ const GEREEDSCHAP: { id: Gereedschap, naam: string, tip: string }[] = [
   { id: 'weghalen', naam: 'Weghalen', tip: 'Klik op een blok om het weg te halen.' },
 ]
 const tip = computed(() => {
-  if (gekozen.value) return `Tik op een plek in ${isMt.value ? 'een rij' : 'je eigen rij'} om ${gekozen.value === 'afwezig' ? 'afwezig' : perId.value.get(gekozen.value)?.naam} in te plannen.`
-  if (isMt.value) return GEREEDSCHAP.find(g => g.id === gereedschap.value)!.tip
+  if (gekozen.value) return `Tik op een plek in ${overal.value ? 'een rij' : 'je eigen rij'} om ${gekozen.value === 'afwezig' ? 'afwezig' : perId.value.get(gekozen.value)?.naam} in te plannen.`
+  if (overal.value) return GEREEDSCHAP.find(g => g.id === gereedschap.value)!.tip
   return {
-    verplaatsen: 'Sleep een project naar je eigen rij: het komt in de open plekken. Je eigen blokken versleep je; wat het MT plande, blijft staan.',
+    verplaatsen: 'Sleep een project naar je eigen rij: het komt in de open plekken. Je eigen blokken versleep je; wat het MT of een projectmanager plande, blijft staan.',
     knippen: 'Klik op een eigen blok waar het in tweeën moet.',
     weghalen: 'Klik op een eigen blok om het weg te halen.',
   }[gereedschap.value]
@@ -406,7 +418,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
     <div v-else class="ip-werk" :class="bewerken ? `ip-${plek}` : ''">
       <InplannenProjecten
         v-if="bewerken" v-show="plek !== 'uit'" :projecten="projecten" :blokken="blokken" :van="van" :tot="tot" :gekozen="gekozen"
-        :staand="plek === 'rechts'" :afwezig="isMt" @pak="pakProject" @kies="kies"
+        :staand="plek === 'rechts'" :afwezig="overal" @pak="pakProject" @kies="kies"
       />
 
       <div class="ip-balk">
@@ -441,8 +453,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
       </div>
       <p class="ip-tip klein">
         <template v-if="bewerken">{{ tip }}</template>
-        <template v-else-if="isMt || ikNaam">Inplannen kan op een groter scherm.</template>
-        <template v-else>Het MT plant. Hier zie je wie wanneer aan welk project werkt; klik op een blok voor meer.</template>
+        <template v-else-if="overal || ikNaam">Inplannen kan op een groter scherm.</template>
+        <template v-else>Het MT en de projectmanagers plannen. Hier zie je wie wanneer aan welk project werkt; klik op een blok voor meer.</template>
       </p>
 
       <div v-if="!rijen.length" class="leeg-staat">
@@ -459,8 +471,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
 
     <div v-if="spook" class="ip-spook" :style="{ left: `${muis.x + 14}px`, top: `${muis.y + 14}px` }" aria-hidden="true">{{ spook }}</div>
     <InplannenVenster
-      :open="open" :blokken="metVrij" :projecten="perId" :mensen="isMt ? rijen.map(r => r.naam) : ikNaam ? [ikNaam] : []" :bewerken="vensterBewerken"
-      :mt="isMt" :bereik="geladen" @klaar="klaar" @sluit="open = null"
+      :open="open" :blokken="metVrij" :projecten="perId" :mensen="overal ? rijen.map(r => r.naam) : ikNaam ? [ikNaam] : []" :bewerken="vensterBewerken"
+      :overal="overal" :bereik="geladen" @klaar="klaar" @sluit="open = null"
     />
   </main>
 </template>

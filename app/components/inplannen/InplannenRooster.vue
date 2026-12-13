@@ -6,7 +6,7 @@ import { banen, begin, bezetting, dagTekst, duur, einde, periode, UREN_PER_DAG, 
 // Het rooster van Planning, in de opmaak van het planningsoverzicht: per persoon een rij, de werkdagen naast elkaar
 // (met een lijn tussen ochtend en middag), de blokken als kaartjes. Het rooster rekent een plek op het scherm om naar
 // een persoon en een moment (plekBij); het slepen zelf doet de pagina. Vaste vrije dagdelen staan gearceerd in de rij;
-// een blok dat je niet mag wijzigen (van het MT, of van een ander) blijft staan en opent bij een klik.
+// een blok dat je niet mag wijzigen (van het MT of een projectmanager, of van een ander) blijft staan en opent bij een klik.
 export interface Rij { naam: string, oud: boolean, ik: boolean }
 export interface Voorbeeld { persoon: string, start: number, uren: number, botst: boolean }
 export type Gereedschap = 'verplaatsen' | 'knippen' | 'weghalen'
@@ -20,7 +20,7 @@ const props = defineProps<{
   dagen: number
   vandaag: Date
   gereedschap: Gereedschap
-  /** Mag deze gebruiker hier plannen (MT, breed scherm)? */
+  /** Mag deze gebruiker hier plannen (MT, projectmanager of eigen rij; breed scherm)? */
   bewerken: boolean
   voorbeeld: Voorbeeld | null
   /** Het blok dat versleept of gerekt wordt: staat licht. */

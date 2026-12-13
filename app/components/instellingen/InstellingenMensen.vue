@@ -3,7 +3,8 @@ import { ROLLEN } from '~/lib/fasen'
 import { ROL_IDS } from '~/lib/instellingen'
 
 // Wie welke rol kan hebben (de keuzes in de chip op de kaart, bij een nieuw project en onder Details), wie eigenaar
-// van een taak of actiehouder kan zijn, wie buddy kan zijn, en wie je inplant onder Planning.
+// van een taak of actiehouder kan zijn, wie buddy kan zijn, en wie je inplant onder Planning. De projectmanagers plannen
+// ook onder Planning, net als het MT (beslissing 59).
 const { concept, gewijzigd, bezig, isMt, opgeslagen, opslaan, standaardTerug, herstel } = useInstellingBewerken('mensen')
 </script>
 
@@ -18,6 +19,7 @@ const { concept, gewijzigd, bezig, isMt, opgeslagen, opslaan, standaardTerug, he
     <fieldset class="kaal inst-raster" :disabled="!isMt">
       <div v-for="r in ROL_IDS" :key="r" class="kaart inst-kaart">
         <span class="tab">{{ ROLLEN[r].naam }}</span>
+        <p v-if="r === 'pm'" class="klein">Plant ook onder Planning, net als het MT: in elke rij, en wat zij plannen kan de persoon op die rij niet aanpassen. Dat werkt als de voornaam gelijk is aan die in het eigen profiel en niemand anders met een account die voornaam heeft. Zet hier alleen wie nu projectmanager is.</p>
         <InstellingenNamen v-model="concept.rollen[r]" :label="ROLLEN[r].naam" />
       </div>
       <div class="kaart inst-kaart">

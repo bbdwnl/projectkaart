@@ -6,8 +6,8 @@ import { begin, beginTekst, BEGINTIJD, botst, dagTekst, duur, einde, MAX_UREN, m
 
 // Het venster van Planning. Nieuw: hoeveel (uren, dagdelen of dagen), wie, wanneer en wat. Een bestaand blok: hetzelfde,
 // met Weghalen en Naar de kaart. Staat er op dat moment al werk dat kan opschuiven, dan kies je hier tussen invullen en
-// tussenvoegen, met eronder wat er dan gebeurt (alleen het MT: wie zelf plant, vult alleen de open plekken). Wie niet
-// plant, ziet alleen de gegevens.
+// tussenvoegen, met eronder wat er dan gebeurt (alleen het MT en de projectmanagers: wie zelf plant, vult alleen de
+// open plekken). Wie niet plant, ziet alleen de gegevens.
 export type Open =
   | { soort: 'nieuw', project_id: string | null, persoon: string, start: number }
   | { soort: 'blok', blok: Blok, persoon?: string, start?: number }
@@ -18,8 +18,8 @@ const props = defineProps<{
   projecten: Map<string, Project>
   mensen: string[]
   bewerken: boolean
-  /** Het MT plant: dan kan het ook tussenvoegen (anderen schuiven op). */
-  mt: boolean
+  /** Het MT of een projectmanager plant: dan kan die ook tussenvoegen (anderen schuiven op). */
+  overal: boolean
   /** De dagen waarvan de pagina de blokken heeft: alleen daarbinnen ziet het venster wat er al staat. */
   bereik: { van: IsoDatum, tot: IsoDatum }
 }>()
@@ -108,8 +108,8 @@ let teller = 0
 const proefId = () => `proef-${++teller}`
 const invullen = computed(() => (geldig.value ? plaats(props.blokken, plaatsing.value, 'invullen', proefId) : null))
 const tussen = computed(() => (geldig.value && bezet.value ? plaats(props.blokken, plaatsing.value, 'tussenvoegen', proefId) : null))
-/** Alleen een keuze als tussenvoegen echt iets opschuift (afwezigheid en vrije tijd schuiven nooit), en alleen voor het MT. */
-const keuze = computed(() => props.mt && (tussen.value?.opgeschoven ?? 0) > 0)
+/** Alleen een keuze als tussenvoegen echt iets opschuift (afwezigheid en vrije tijd schuiven nooit), en alleen voor het MT en de projectmanagers. */
+const keuze = computed(() => props.overal && (tussen.value?.opgeschoven ?? 0) > 0)
 const bezetTekst = computed(() => ((tussen.value?.opgeschoven ?? 0) > 0 ? 'Daar staat al werk: het komt in de eerste vrije uren. ' : `${persoon.value} is dan afwezig of vrij. `))
 const ongewijzigd = computed(() => !!blok.value && blok.value.persoon === persoon.value && begin(blok.value) === vanaf.value
   && blok.value.uren === uren.value && (blok.value.notitie ?? '') === notitie.value.trim())
