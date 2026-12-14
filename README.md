@@ -158,19 +158,24 @@ die een collega al heeft; daarna verbetert alleen het MT hem, en niet de eigen n
 
 10. **Werkweek, maand en zelf plannen (beslissing 57).** Eerst de migratie `20261211120000_planning_zelf.sql`
     (`supabase db push`), dan de app deployen. Daarna zet iemand van het MT onder Instellingen → Mensen → Planning per
-    persoon de uren per week (standaard 40) en eventueel vaste vrije dagdelen. Wie op Planning staat met dezelfde
-    voornaam als in het eigen profiel, plant daarna zelf bij zichzelf in de open plekken.
+    persoon de uren per week (standaard 40) en eventueel vaste vrije dagdelen. Wie op Planning staat, plant daarna zelf
+    bij zichzelf in de open plekken (sinds stap 13: als het MT die naam aan zijn account koppelde).
 
 11. **Projectmanagers plannen zoals het MT (beslissing 59).** Eerst de migratie
     `20261213120000_planning_projectmanagers.sql` (`supabase db push`), dan de app deployen. Wie onder Instellingen →
-    Mensen bij **Projectmanager** staat, met dezelfde voornaam als in het eigen profiel, plant daarna in elke rij.
-    Die lijst geeft nu rechten: zet er alleen mensen op die nu projectmanager zijn. Heeft iemand op de lijst nog geen
-    account, dan plant een nieuwe collega met dezelfde voornaam als projectmanager; hebben twee accounts dezelfde
-    voornaam, dan plant geen van beiden als projectmanager.
+    Mensen bij **Projectmanager** staat, plant daarna in elke rij (sinds stap 13: als het MT die naam aan zijn
+    account koppelde). Die lijst geeft nu rechten: zet er alleen mensen op die nu projectmanager zijn.
 
 12. **Accounts (beslissing 60).** Eerst de migratie `20261214120000_accounts.sql` (`supabase db push`), dan de app
     deployen. Onder Instellingen → Accounts ziet het MT wie er heeft ingelogd, met naam en e-mailadres, en verbetert
     het een naam met een typefout.
+
+13. **Namen koppelen aan accounts (beslissing 61).** Eerst de migratie `20261214150000_naamkoppelingen.sql`
+    (`supabase db push`), dan meteen de app deployen. Vanaf de migratie geven alleen koppelingen rechten op
+    Planning, niet meer de voornaam (stappen 10 en 11); wat op dat moment op voornaam gekoppeld was, neemt de migratie
+    over. De oude app markeert tot de deploy nog op voornaam, dus houd die tijd kort. Daarna kijkt het MT onder
+    Instellingen → Accounts, bij *Wie is wie op Planning*, de overgenomen koppelingen na (ze zijn gemarkeerd) en
+    koppelt het de overige namen van de lijsten Planning en Projectmanager (voorstellen nakijken en overnemen).
 
 ## Opbouw
 

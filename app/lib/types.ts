@@ -143,6 +143,8 @@ export interface LogRegel {
 }
 
 export interface Gebruiker {
+  /** Het id van het account (profielen.id), voor de koppelingen op Planning (beslissing 61). */
+  id: string
   naam: string
   email: string
   isMt: boolean
@@ -311,6 +313,17 @@ export interface Adres {
  * daarna verbetert alleen het MT hem (Instellingen → Accounts, beslissing 60). Rol en e-mailadres staan vast.
  */
 export interface Account { id: string, email: string, naam: string | null, rol: 'mt' | 'medewerker' }
+
+/**
+ * Van wie een naam op de lijsten Planning en Projectmanager is (tabel naamkoppelingen, beslissing 61): het MT koppelt hem
+ * onder Instellingen → Accounts aan een account. Die koppeling geeft de rechten op Planning, niet de naam van het account.
+ */
+export interface Naamkoppeling {
+  naam: string
+  profiel_id: string
+  /** Wie hem koppelde; 'systeem' = overgenomen op voornaam bij de uitrol (migratie 20261214150000). */
+  gewijzigd_door?: string | null
+}
 
 /**
  * Een blok op Planning (beslissing 56): iemand werkt vanaf een werkdag en een uur een aantal werkuren aan een project.

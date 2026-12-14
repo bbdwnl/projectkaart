@@ -1,7 +1,7 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 import type { Bron, InstellingRij, Luister, NieuwControlepunt, NieuweUitzondering } from './bron'
 import { BronFout } from './bron'
-import type { Account, Actie, Adres, Blok, ProjectDiscipline, Controlepunt, Deellink, Dossierfoto, Feedback, Financien, Leverancier, LogRegel, Opmerking, Project, ProjectLeverancier, Taak, Tekening, Uitzondering } from '~/lib/types'
+import type { Account, Actie, Naamkoppeling, Adres, Blok, ProjectDiscipline, Controlepunt, Deellink, Dossierfoto, Feedback, Financien, Leverancier, LogRegel, Opmerking, Project, ProjectLeverancier, Taak, Tekening, Uitzondering } from '~/lib/types'
 import { fotoPad } from '~/lib/controle'
 import type { ExternAntwoord } from '~/lib/deellink'
 
@@ -280,6 +280,19 @@ export function maakSupabaseBron(sb: SupabaseClient): Bron {
       const [rij] = uitkomst(res, 'de naam wijzigen') as Account[]
       if (!rij) throw new BronFout('Je hebt geen rechten om de naam te wijzigen.')
       return rij
+    },
+    async naamkoppelingen() {
+      return uitkomst(await sb.from('naamkoppelingen').select('naam, profiel_id, gewijzigd_door').order('naam'), 'de koppelingen laden') as Naamkoppeling[]
+    },
+    async koppelNaam(naam, profielId) {
+      if (!profielId) {
+        const weg = uitkomst(await sb.from('naamkoppelingen').delete().eq('naam', naam).select('naam'), 'de koppeling weghalen') as unknown[]
+        // Niets weggehaald: geen rechten (de database filtert stil), of een ander was je voor.
+        if (!weg.length) throw new BronFout('De koppeling is niet weggehaald. Alleen het MT kan koppelen; vernieuw de lijst.')
+        return
+      }
+      const [rij] = uitkomst(await sb.from('naamkoppelingen').upsert({ naam, profiel_id: profielId }, { onConflict: 'naam' }).select('naam'), 'koppelen') as { naam: string }[]
+      if (!rij) throw new BronFout('Je hebt geen rechten om te koppelen.')
     },
     async adressen() {
       return uitkomst(await sb.from('adressen').select('naam, email').order('naam'), 'de e-mailadressen laden') as Adres[]

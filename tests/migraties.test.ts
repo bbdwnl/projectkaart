@@ -524,9 +524,10 @@ describe('planning: zelf plannen (beslissing 57)', () => {
   const blok = (id: string) => als<{ van: string, uren: number, van_mt: boolean }>(BENNO, `select van::text, uren, van_mt from public.planning where id = $1`, [id]).then(r => r[0])
 
   beforeAll(async () => {
-    // Wie op Planning staat, zet het MT onder Instellingen → Mensen → Planning.
+    // Wie op Planning staat, zet het MT onder Instellingen → Mensen → Planning; van wie de naam is, onder Accounts.
     await db.query(`insert into public.instellingen (sleutel, waarde) values ('mensen', '{"planning": ["Michiel", "Tess"]}')
       on conflict (sleutel) do update set waarde = public.instellingen.waarde || excluded.waarde`)
+    await db.query(`insert into public.naamkoppelingen (naam, profiel_id) values ('Michiel', $1)`, [MICHIEL.sub])
   })
 
   it('rekent momenten net zo als de app', async () => {
@@ -569,22 +570,38 @@ describe('planning: zelf plannen (beslissing 57)', () => {
     await als(BENNO, `delete from public.planning`)
   })
 
-  it('plant alleen onder de naam uit de lijst, en alleen met een voornaam die niemand anders heeft', async () => {
+  it('plant alleen onder de naam uit de lijst die het MT aan je account koppelde, wat je naam ook is', async () => {
     const X = '00000000-0000-4000-8000-0000000000e9'
+    const Y = '00000000-0000-4000-8000-0000000000ea'
     await wijzig(BENNO, [rij(MT_BLOK, 'Michiel', '2026-12-14', 8)])
     // Een andere schrijfwijze is een andere rij: daar kon het MT-blok niet botsen. Dat mag dus niet.
     await expect(wijzig(MICHIEL, [rij(X, 'michiel', '2026-12-14', 4)])).rejects.toThrow()
     await expect(wijzig(MICHIEL, [rij(X, 'Michiel X', '2026-12-14', 4)])).rejects.toThrow()
     await wijzig(MICHIEL, [rij(X, 'Michiel', '2026-12-15', 4)])
-    // Iemand kiest zelf de naam Michiel Nep: die neemt de rij niet over, en Michiel plant zelf even niet meer.
+    // Iemand kiest zelf de naam Michiel Nep: die krijgt de rij niet, en Michiel plant gewoon door.
     const NEP = { sub: '00000000-0000-0000-0000-000000000009', email: 'nep@bbdw.nl', app_metadata: { provider: 'email' }, user_metadata: {}, amr: ingelogd() }
     await db.query(`insert into auth.users (id, email) values ($1, $2)`, [NEP.sub, NEP.email])
     await als(NEP, `update public.profielen set naam = 'Michiel Nep' where id = $1`, [NEP.sub])
     await expect(wijzig(NEP, [], [X])).rejects.toThrow(/alleen het MT/i)
-    await expect(wijzig(NEP, [rij('00000000-0000-4000-8000-0000000000ea', 'Michiel', '2026-12-16', 4)])).rejects.toThrow()
-    await expect(wijzig(MICHIEL, [rij('00000000-0000-4000-8000-0000000000ea', 'Michiel', '2026-12-16', 4)])).rejects.toThrow()
-    await db.query(`update public.profielen set naam = 'Nep' where id = $1`, [NEP.sub])
-    await wijzig(MICHIEL, [], [X])
+    await expect(wijzig(NEP, [rij(Y, 'Michiel', '2026-12-16', 4)])).rejects.toThrow()
+    await wijzig(MICHIEL, [rij(Y, 'Michiel', '2026-12-16', 4)])
+    // Een andere naam voor het account verandert niets: de koppeling telt.
+    await db.query(`update public.profielen set naam = 'M. Typo' where id = $1`, [MICHIEL.sub])
+    await wijzig(MICHIEL, [rij(Y, 'Michiel', '2026-12-17', 4)])
+    await db.query(`update public.profielen set naam = 'Michiel' where id = $1`, [MICHIEL.sub])
+    // Zonder koppeling, of gekoppeld aan een ander: niet meer.
+    await db.query(`update public.naamkoppelingen set profiel_id = $1 where naam = 'Michiel'`, [NEP.sub])
+    await expect(wijzig(MICHIEL, [], [Y])).rejects.toThrow(/alleen het MT/i)
+    await wijzig(NEP, [rij(Y, 'Michiel', '2026-12-18', 4)])
+    await db.query(`delete from public.naamkoppelingen where naam = 'Michiel'`)
+    await expect(wijzig(NEP, [], [Y])).rejects.toThrow(/alleen het MT/i)
+    await expect(wijzig(MICHIEL, [], [Y])).rejects.toThrow(/alleen het MT/i)
+    // Gekoppeld aan een naam die niet (meer) op de lijst Planning staat: niets.
+    await db.query(`insert into public.naamkoppelingen (naam, profiel_id) values ('Michiel X', $1)`, [MICHIEL.sub])
+    await expect(wijzig(MICHIEL, [rij('00000000-0000-4000-8000-0000000000eb', 'Michiel X', '2026-12-14', 4)])).rejects.toThrow()
+    await db.query(`delete from public.naamkoppelingen where naam = 'Michiel X'`)
+    await db.query(`insert into public.naamkoppelingen (naam, profiel_id) values ('Michiel', $1)`, [MICHIEL.sub])
+    await wijzig(MICHIEL, [], [X, Y])
     expect(await blok(X)).toBeUndefined()
     // De hulpfunctie is niet voor wie niet ingelogd is.
     await expect(als({ role: 'anon' }, `select public.planning_moment('2026-12-14', 0)`, [], 'anon')).rejects.toThrow()
@@ -620,6 +637,7 @@ describe('planning: projectmanagers plannen zoals het MT (beslissing 59)', () =>
     // Dimitry is projectmanager: geen rij op Planning, niet in het MT.
     await db.query(`insert into auth.users (id, email) values ($1, $2)`, [DIMITRY.sub, DIMITRY.email])
     await db.query(`update public.profielen set naam = 'Dimitry' where id = $1`, [DIMITRY.sub])
+    await db.query(`insert into public.naamkoppelingen (naam, profiel_id) values ('Dimitry', $1)`, [DIMITRY.sub])
     await zetPm(['Benno', 'Dimitry'])
   })
 
@@ -654,29 +672,30 @@ describe('planning: projectmanagers plannen zoals het MT (beslissing 59)', () =>
     await als(BENNO, `delete from public.planning`)
   })
 
-  it('herkent een projectmanager aan de voornaam in de lijst PM, alleen als niemand anders die voornaam heeft', async () => {
+  it('herkent een projectmanager aan de koppeling van een naam in de lijst PM, niet aan de naam van het account', async () => {
     const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
     const overal = (wie: object) => als<{ ja: boolean }>(wie, `select public.plant_overal() as ja`).then(r => r[0]!.ja)
     expect([await overal(BENNO), await overal(DIMITRY), await overal(MICHIEL)]).toEqual([true, true, false])
-    // Voluit in de lijst telt ook: de voornaam beslist.
-    await zetPm(['dimitry Bakker'])
-    await wijzig(DIMITRY, [rij(id(1), 'Tess', '2026-12-07', 4)])
     // Niet in de lijst, of een lege lijst: niet.
     await zetPm(['Benno'])
     await expect(wijzig(DIMITRY, [rij(id(2), 'Tess', '2026-12-08', 4)])).rejects.toThrow()
     await zetPm([])
     await expect(wijzig(DIMITRY, [rij(id(2), 'Tess', '2026-12-08', 4)])).rejects.toThrow()
-    // Een tweede Dimitry met een account: geen van beiden plant als projectmanager, tot de naam verschilt.
+    // Een tweede Dimitry met een account verandert niets; een andere naam voor het account ook niet.
     await zetPm(['Dimitry'])
     const ANDER = { sub: '00000000-0000-0000-0000-000000000011', email: 'dimitry.b@bbdw.nl', app_metadata: { provider: 'email' }, user_metadata: {}, amr: ingelogd() }
     await db.query(`insert into auth.users (id, email) values ($1, $2)`, [ANDER.sub, ANDER.email])
     await als(ANDER, `update public.profielen set naam = 'Dimitry Bakker' where id = $1`, [ANDER.sub])
-    await expect(wijzig(DIMITRY, [rij(id(2), 'Tess', '2026-12-08', 4)])).rejects.toThrow()
+    await db.query(`update public.profielen set naam = 'D. Jansen' where id = $1`, [DIMITRY.sub])
+    expect([await overal(DIMITRY), await overal(ANDER)]).toEqual([true, false])
+    await wijzig(DIMITRY, [rij(id(1), 'Tess', '2026-12-07', 4)])
     await expect(wijzig(ANDER, [rij(id(2), 'Tess', '2026-12-08', 4)])).rejects.toThrow()
-    expect([await overal(DIMITRY), await overal(ANDER)]).toEqual([false, false])
-    await db.query(`update public.profielen set naam = 'Bakker' where id = $1`, [ANDER.sub])
-    await wijzig(DIMITRY, [rij(id(2), 'Tess', '2026-12-08', 4)])
-    // Zonder lijst PM in de instellingen geldt de standaardlijst van de app, met Michiel erin.
+    // Koppelt het MT de naam aan het andere account, dan plant dat als projectmanager.
+    await db.query(`update public.naamkoppelingen set profiel_id = $1 where naam = 'Dimitry'`, [ANDER.sub])
+    expect([await overal(DIMITRY), await overal(ANDER)]).toEqual([false, true])
+    await db.query(`update public.naamkoppelingen set profiel_id = $1 where naam = 'Dimitry'`, [DIMITRY.sub])
+    await db.query(`update public.profielen set naam = 'Dimitry' where id = $1`, [DIMITRY.sub])
+    // Zonder lijst PM in de instellingen geldt de standaardlijst van de app, met Michiel erin (gekoppeld aan Michiel).
     await db.query(`update public.instellingen set waarde = waarde - 'rollen' where sleutel = 'mensen'`)
     await wijzig(MICHIEL, [rij(id(3), 'Tess', '2026-12-09', 4)])
     expect(await blok(id(3))).toMatchObject({ van_mt: true })
@@ -727,6 +746,75 @@ describe('accounts: het MT verbetert namen (beslissing 60)', () => {
     expect(await als(BENNO, `update public.profielen set naam = 'Gekozen door het MT' where id = $1 returning id`, [NIEUW.sub])).toHaveLength(0)
     expect(await als(NIEUW, `update public.profielen set naam = 'Nieuwe Collega' where id = $1 returning naam`, [NIEUW.sub])).toEqual([{ naam: 'Nieuwe Collega' }])
     expect(await als(NIEUW, `update public.profielen set naam = 'Anders' where id = $1 returning id`, [NIEUW.sub])).toHaveLength(0)
+  })
+})
+
+describe('naamkoppelingen: wie is wie op Planning (beslissing 61)', () => {
+  const NUR = { sub: '00000000-0000-0000-0000-000000000013', email: 'n.starmans@bbdw.nl', app_metadata: { provider: 'email' }, user_metadata: {}, amr: ingelogd() }
+  const koppelingen = () => db.query<{ naam: string, profiel_id: string }>(`select naam, profiel_id from public.naamkoppelingen order by naam`).then(r => r.rows)
+
+  beforeAll(async () => {
+    await db.query(`insert into auth.users (id, email) values ($1, $2)`, [NUR.sub, NUR.email])
+    await db.query(`update public.profielen set naam = 'N. Starmans' where id = $1`, [NUR.sub])
+  })
+
+  it('laat alleen het MT koppelen, en iedere medewerker lezen', async () => {
+    await expect(als(MICHIEL, `insert into public.naamkoppelingen (naam, profiel_id) values ('Nuria', $1)`, [NUR.sub])).rejects.toThrow()
+    expect(await als(MICHIEL, `update public.naamkoppelingen set profiel_id = $1 where naam = 'Michiel' returning naam`, [NUR.sub])).toHaveLength(0)
+    expect(await als(MICHIEL, `delete from public.naamkoppelingen returning naam`)).toHaveLength(0)
+    const [r] = await als<{ gewijzigd_door: string }>(BENNO, `insert into public.naamkoppelingen (naam, profiel_id, gewijzigd_door) values ('Nuria', $1, 'Vervalst') returning gewijzigd_door`, [NUR.sub])
+    expect(r!.gewijzigd_door).toBe('Benno van Bergen')
+    expect(await als(MICHIEL, `select profiel_id from public.naamkoppelingen where naam = 'Nuria'`)).toEqual([{ profiel_id: NUR.sub }])
+    expect(await als(VREEMD, `select naam from public.naamkoppelingen`)).toHaveLength(0)
+    expect(await als({ role: 'anon' }, `select naam from public.naamkoppelingen`, [], 'anon')).toHaveLength(0)
+    // Een naam met spaties eromheen, of een account dat niet bestaat: niet.
+    await expect(als(BENNO, `insert into public.naamkoppelingen (naam, profiel_id) values (' Tess ', $1)`, [NUR.sub])).rejects.toThrow()
+    await expect(als(BENNO, `insert into public.naamkoppelingen (naam, profiel_id) values ('Tess', '00000000-0000-0000-0000-0000000000ff')`)).rejects.toThrow()
+    // Nuria plant nu in haar eigen rij, als die op de lijst staat.
+    await db.query(`update public.instellingen set waarde = jsonb_set(waarde, '{planning}', '["Michiel", "Tess", "Nuria"]') where sleutel = 'mensen'`)
+    const [ik] = await als<{ ja: boolean }>(NUR, `select public.planning_ik('Nuria') as ja`)
+    expect(ik!.ja).toBe(true)
+    await als(BENNO, `delete from public.naamkoppelingen where naam = 'Nuria'`)
+  })
+
+  it('neemt bij de uitrol over wat op voornaam gekoppeld was, zonder iets te overschrijven', async () => {
+    const migratie = readFileSync(new URL('migrations/20261214150000_naamkoppelingen.sql', map), 'utf8')
+    const overnemen = migratie.slice(migratie.indexOf('-- begin overnemen'), migratie.indexOf('-- eind overnemen'))
+    const vooraf = await koppelingen()
+    const mensen = (await db.query<{ waarde: object }>(`select waarde from public.instellingen where sleutel = 'mensen'`)).rows[0]!.waarde
+    const ander = (await db.query<{ id: string }>(`select id from public.profielen where email = 'dimitry.b@bbdw.nl'`)).rows[0]!.id
+    const dimitry = (await db.query<{ id: string }>(`select id from public.profielen where email = 'dimitry@bbdw.nl'`)).rows[0]!.id
+    try {
+      await db.query(`delete from public.naamkoppelingen`)
+      await db.query(`update public.instellingen set waarde = $1 where sleutel = 'mensen'`, [JSON.stringify({ planning: ['Michiel', 'Nuria', ' Tess'], rollen: { pm: ['Benno', 'Dimitry', 'michiel'] } })])
+      // Twee accounts heten Dimitry: die naam koppelt niet. Nuria heet N. Starmans: ook niet (dat doet het MT).
+      await db.query(`update public.profielen set naam = 'Dimitry Bakker' where id = $1`, [ander])
+      await db.query(`update public.profielen set naam = 'Nep' where email = 'nep@bbdw.nl'`)
+      // Wat al gekoppeld is, blijft staan.
+      await db.query(`insert into public.naamkoppelingen (naam, profiel_id) values ('michiel', $1)`, [NUR.sub])
+      await db.exec(overnemen)
+      expect(await koppelingen()).toEqual([
+        { naam: 'Benno', profiel_id: BENNO.sub },
+        { naam: 'Michiel', profiel_id: MICHIEL.sub },
+        { naam: 'michiel', profiel_id: NUR.sub },
+      ])
+      // Zonder lijst PM: de standaardlijst van de app. Opnieuw draaien verandert niets.
+      await db.query(`update public.instellingen set waarde = '{"planning": []}' where sleutel = 'mensen'`)
+      await db.query(`update public.profielen set naam = 'Bakker' where id = $1`, [ander])
+      await db.exec(overnemen)
+      expect((await koppelingen()).map(k => k.naam)).toEqual(['Benno', 'Dimitry', 'Michiel', 'michiel'])
+      expect((await koppelingen()).find(k => k.naam === 'Dimitry')!.profiel_id).toBe(dimitry)
+    } finally {
+      await db.query(`delete from public.naamkoppelingen`)
+      for (const k of vooraf) await db.query(`insert into public.naamkoppelingen (naam, profiel_id) values ($1, $2)`, [k.naam, k.profiel_id])
+      await db.query(`update public.instellingen set waarde = $1 where sleutel = 'mensen'`, [JSON.stringify(mensen)])
+    }
+  })
+
+  it('haalt de koppeling weg met het account', async () => {
+    await db.query(`insert into public.naamkoppelingen (naam, profiel_id) values ('Nuria', $1)`, [NUR.sub])
+    await db.query(`delete from auth.users where id = $1`, [NUR.sub])
+    expect((await koppelingen()).map(k => k.naam)).not.toContain('Nuria')
   })
 })
 

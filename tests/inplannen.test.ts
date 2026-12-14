@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { banen, isProjectmanager, maandagVan, maandTekst, maandVan, weekNr, begin, beginTekst, bezetting, botst, duur, einde, knip, metPlek, moment, omkeren, metWijziging, periode, plaats, plek, ruimte, vrijeBlokken, vrijeTijd, werkdag, werkdagNr, werkweekVan } from '~/lib/inplannen'
+import { banen, maandagVan, maandTekst, maandVan, weekNr, begin, beginTekst, bezetting, botst, duur, einde, knip, metPlek, moment, omkeren, metWijziging, periode, plaats, plek, ruimte, vrijeBlokken, vrijeTijd, werkdag, werkdagNr, werkweekVan } from '~/lib/inplannen'
 import type { Blok } from '~/lib/types'
 
 // Week 50 van 2026: maandag 7 tot en met vrijdag 11 december; maandag 14 is de week erna.
@@ -224,20 +224,5 @@ describe('de maand', () => {
     expect(werkdag(aug.eerste)).toEqual(new Date(2026, 7, 3))
     expect(aug.dagen).toBe(21)
     expect(maandTekst(new Date(2026, 11, 9))).toBe('december 2026')
-  })
-})
-
-describe('wie plant zoals het MT (beslissing 59)', () => {
-  it('herkent een projectmanager aan de voornaam in de lijst PM, zoals planning_pm() in de database', () => {
-    const pm = ['Benno', 'Carlo', 'dimitry Bakker']
-    expect(isProjectmanager('Dimitry', pm)).toBe(true)
-    expect(isProjectmanager('  carlo de Vries ', pm)).toBe(true)
-    expect(isProjectmanager('Benno van Bergen', pm)).toBe(true)
-    expect(isProjectmanager('Dimitri', pm)).toBe(false)
-    expect(isProjectmanager('Tess', pm)).toBe(false)
-    expect(isProjectmanager('Dimitry', [])).toBe(false)
-    // Zonder naam in het profiel toont de app het e-mailadres: dat is geen voornaam.
-    expect(isProjectmanager('dimitry@bbdw.nl', ['Dimitry'])).toBe(false)
-    expect(isProjectmanager(null, pm)).toBe(false)
   })
 })

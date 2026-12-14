@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { Blok, Project } from '~/lib/types'
+import type { Blok, Naamkoppeling, Project } from '~/lib/types'
 import { MENSEN, PLANMENSEN, WERKWEKEN } from '~/lib/fasen'
 import { naarDatum, naarIso, plusDagen, vandaag } from '~/lib/datum'
-import { voornaam } from '~/lib/overzicht'
-import { begin, beginTekst, bezetting, botst, dagTekst, duur, einde, isProjectmanager, knip, maandagVan, maandTekst, maandVan, metPlek, metWijziging, moment, omkeren, plaats, ruimte, UREN_PER_DAG, UREN_PER_DAGDEEL, vrijeBlokken, vrijeTijd, werkdag, werkdagNr, werkweekVan, type Stuk, type Wijziging } from '~/lib/inplannen'
+import { namenVan } from '~/lib/accounts'
+import { begin, beginTekst, bezetting, botst, dagTekst, duur, einde, knip, maandagVan, maandTekst, maandVan, metPlek, metWijziging, moment, omkeren, plaats, ruimte, UREN_PER_DAG, UREN_PER_DAGDEEL, vrijeBlokken, vrijeTijd, werkdag, werkdagNr, werkweekVan, type Stuk, type Wijziging } from '~/lib/inplannen'
 import type { Gereedschap, Rij, Voorbeeld } from '~/components/inplannen/InplannenRooster.vue'
 import type { Open } from '~/components/inplannen/InplannenVenster.vue'
 
@@ -31,6 +31,8 @@ const projecten = ref<Project[]>([])
 const blokken = ref<Blok[]>([])
 /** Wat de database zegt over plant_overal(), bij elke keer laden; null als dat niet lukte. */
 const overalVolgensDb = ref<boolean | null>(null)
+/** Van wie de namen op de lijsten zijn (het MT koppelt ze onder Instellingen → Accounts, beslissing 61). */
+const koppelingen = ref<Naamkoppeling[]>([])
 const perId = computed(() => new Map(projecten.value.map(p => [p.id, p])))
 
 // ---------- de periode, in de adresbalk: 1 of 2 weken, of de maand ----------
@@ -79,11 +81,13 @@ async function laad(stil = false, meld = false) {
   if (!stil) stand.value = 'laden'
   const start = performance.now()
   try {
-    const [p, opgehaald, o] = await Promise.all([
+    const [p, opgehaald, o, k] = await Promise.all([
       bron.projecten(), bron.planning(geladen.value.van, geladen.value.tot), bron.plantOveral().catch(() => null),
+      bron.naamkoppelingen().catch(() => null),
     ])
     if (nr !== laadNr) return
     overalVolgensDb.value = o
+    if (k) koppelingen.value = k
     let b = opgehaald
     for (const o of onderweg) if (o.klaar === null || o.klaar > start) b = metWijziging(b, o.w)
     for (let i = onderweg.length - 1; i >= 0; i--) if (onderweg[i]!.klaar !== null && onderweg[i]!.klaar! <= start) onderweg.splice(i, 1)
@@ -112,21 +116,24 @@ onMounted(() => {
 })
 onBeforeUnmount(() => schermbreedte?.removeEventListener('change', opBreedte))
 const isMt = computed(() => !!gebruiker.value?.isMt)
+/** De namen op de lijsten die aan mij gekoppeld zijn: mijn rij op Planning, en of ik projectmanager ben. */
+const mijnNamen = computed(() => namenVan(koppelingen.value, gebruiker.value?.id))
 /**
- * Plant overal, zoals het MT: het MT en de projectmanagers (beslissing 59). De database beslist (plant_overal(): die
- * kijkt ook of niemand anders je voornaam heeft); zonder antwoord de schatting van de app.
+ * Plant overal, zoals het MT: het MT en de projectmanagers (beslissing 59). De database beslist (plant_overal()); zonder
+ * antwoord de schatting van de app, met dezelfde koppelingen.
  */
-const overal = computed(() => overalVolgensDb.value ?? (isMt.value || isProjectmanager(gebruiker.value?.naam, MENSEN.pm)))
-const ikBen = (naam: string) => {
-  const ik = voornaam(gebruiker.value?.naam)?.toLowerCase()
-  return !!ik && voornaam(naam)?.toLowerCase() === ik
-}
+const overal = computed(() => overalVolgensDb.value ?? (isMt.value || MENSEN.pm.some(n => mijnNamen.value.has(n.trim()))))
+const ikBen = (naam: string) => mijnNamen.value.has(naam.trim())
 const rijen = computed<Rij[]>(() => {
   const namen = [...PLANMENSEN]
   for (const b of blokken.value) {
     if (!namen.includes(b.persoon) && b.persoon && begin(b) < tot.value && begin(b) + b.uren > van.value) namen.push(b.persoon)
   }
-  return namen.map(n => ({ naam: n, oud: !PLANMENSEN.includes(n), ik: ikBen(n) }))
+  return namen.map((n) => {
+    const oud = !PLANMENSEN.includes(n)
+    // Alleen een naam op de lijst is van iemand, zoals planning_ik() in de database.
+    return { naam: n, oud, ik: !oud && ikBen(n) }
+  })
 })
 /** Mijn rij, als ik zelf in de planning sta: daar plan ik zelf (beslissing 57). */
 const ikNaam = computed(() => rijen.value.find(r => r.ik && !r.oud)?.naam ?? null)

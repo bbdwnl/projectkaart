@@ -1,4 +1,4 @@
-import type { Account, Actie, ActieWijziging, Blok, BlokInvoer, IsoDatum, Feedback, NieuweFeedback, Adres, Discipline, DisciplineWijziging, ProjectDiscipline, Controlepunt, ControlepuntWijziging, Deellink, Dossierfoto, Plek, Tekening, Fase, Financien, Leverancier, LeverancierWijziging, NieuweLeverancier, NieuwProject, ProjectLeverancier, LogRegel, Opmerking, Project, ProjectWijziging, Taak, TaakWijziging, Uitzondering, UitzonderingStatus } from '~/lib/types'
+import type { Account, Naamkoppeling, Actie, ActieWijziging, Blok, BlokInvoer, IsoDatum, Feedback, NieuweFeedback, Adres, Discipline, DisciplineWijziging, ProjectDiscipline, Controlepunt, ControlepuntWijziging, Deellink, Dossierfoto, Plek, Tekening, Fase, Financien, Leverancier, LeverancierWijziging, NieuweLeverancier, NieuwProject, ProjectLeverancier, LogRegel, Opmerking, Project, ProjectWijziging, Taak, TaakWijziging, Uitzondering, UitzonderingStatus } from '~/lib/types'
 import type { ExternAntwoord } from '~/lib/deellink'
 
 /** Waar de gegevens vandaan komen: Supabase (bron-supabase.ts). De schermen praten alleen met deze interface. */
@@ -87,6 +87,10 @@ export interface Bron {
   accounts(): Promise<Account[]>
   /** Accounts: de naam van een account verbeteren (alleen het MT; uniek, minstens twee tekens). */
   wijzigAccountnaam(id: string, naam: string): Promise<Account>
+  /** Accounts: van wie elke naam op de lijsten Planning en Projectmanager is (beslissing 61). */
+  naamkoppelingen(): Promise<Naamkoppeling[]>
+  /** Accounts: een naam van de lijsten aan een account koppelen, of (null) de koppeling weghalen. Alleen het MT. */
+  koppelNaam(naam: string, profielId: string | null): Promise<void>
 
   /** De e-mailadressen van actiehouders. */
   adressen(): Promise<Adres[]>

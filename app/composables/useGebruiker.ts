@@ -99,7 +99,7 @@ export function useGebruiker() {
     // Alleen de naam uit het profiel, zoals wie() in de database; die in het token kan iedereen zelf zetten.
     const { data } = await sb.from('profielen').select('rol, naam').eq('id', sessie.user.id).maybeSingle()
     const naam = data?.naam?.trim() || ''
-    gebruiker.value = { naam: naam || email, email, isMt: data?.rol === 'mt', naamNodig: !naam }
+    gebruiker.value = { id: sessie.user.id, naam: naam || email, email, isMt: data?.rol === 'mt', naamNodig: !naam }
   }
 
   /** Alleen op dit apparaat uitloggen: een nieuwere inlog op je telefoon blijft staan. Bij het opstarten stuurt de middleware je naar /login. */

@@ -173,3 +173,13 @@ Mijn keuzes (gemeld, niet besproken):
 
 In de database: `planning_pm()` en `plant_overal()` (= `is_mt()` of een medewerker die projectmanager is) vervangen
 `is_mt()` in de rechten op `planning`, in de trigger `planning_bijwerken` en in `planning_wijzigen`.
+
+## Aanvulling 14-12-2026: namen koppelen aan accounts (beslissing 61)
+
+De koppeling op voornaam (hierboven bij zelf plannen en bij de projectmanagers) is vervangen. De meeste accounts heten
+voorletter en achternaam (N. Starmans), dus op voornaam vond niemand zijn rij (Nuria) terug. Nu koppelt het MT elke naam
+van de lijsten Planning en Projectmanager aan een account, onder Instellingen → Accounts (*Wie is wie op Planning*),
+met voorstellen op voornaam, e-mailadres of voorletter. Alleen die koppeling geeft rechten: `planning_ik()` en
+`planning_pm()` kijken naar de tabel `naamkoppelingen`, de app markeert je rij met dezelfde koppelingen, en
+`isProjectmanager` is weg. De naam op Planning blijft de naam uit de lijst. Wat op voornaam gekoppeld was, nam de
+migratie `20261214150000_naamkoppelingen.sql` over.

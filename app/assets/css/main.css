@@ -1096,10 +1096,22 @@ body:has(.feedback-paneel) .foto-fab{visibility:hidden}
 .accounts-mail{font-size:14px;overflow-wrap:anywhere}
 .accounts-planning{display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:20px}
 .accounts-letop{color:var(--oker-diep);font-size:12.5px;line-height:17px}
-.accounts-zonder{margin:16px 0 0}
 @media (max-width:900px){
   .accounts-lijst .kolkop{display:none}
   .accounts-lijst .rij-hoofd{grid-template-columns:minmax(0,1fr);gap:2px;padding:10px 14px}
+}
+
+/* instellingen: wie is wie op Planning (beslissing 61) */
+.koppel-lijst .kolkop,.koppel-lijst .rij-hoofd{grid-template-columns:minmax(0,.8fr) minmax(0,.9fr) minmax(0,1.9fr);grid-template-areas:none}
+.koppel-waar{font-size:14px;color:var(--stil)}
+.koppel-keuze{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.koppel-keuze .veld{flex:1 1 220px;min-width:0;max-width:100%}
+.koppel-noot{flex-basis:100%}
+.koppel-voorstellen{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.accounts-deel{margin-top:40px}
+@media (max-width:900px){
+  .koppel-lijst .kolkop{display:none}
+  .koppel-lijst .rij-hoofd{grid-template-columns:minmax(0,1fr);gap:4px;padding:10px 14px}
 }
 
 /* details: tekeningen */
