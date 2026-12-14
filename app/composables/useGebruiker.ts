@@ -226,7 +226,7 @@ export function useGebruiker() {
     }
   }
 
-  /** Je naam, voor het logboek en bij wat je aftekent. Gevraagd bij je eerste inlog; daarna alleen door een beheerder te wijzigen. */
+  /** Je naam, voor het logboek en bij wat je aftekent. Gevraagd bij je eerste inlog; daarna verbetert alleen het MT hem (Instellingen → Accounts). */
   async function bewaarNaam(naam: string): Promise<boolean> {
     const schoon = naam.trim().replace(/\s+/g, ' ')
     if (!sb || !gebruiker.value || schoon.length < 2) return false
@@ -234,7 +234,7 @@ export function useGebruiker() {
     const { data: rijen, error } = await sb.from('profielen').update({ naam: schoon }).eq('id', data.session?.user.id ?? '').select('id')
     if (!error && !rijen.length) {
       // Je naam stond al vast: de database laat hem dan staan (profielen_eigen_naam).
-      melding.value = 'Je naam staat al vast. Vraag een beheerder als hij anders moet.'
+      melding.value = 'Je naam staat al vast. Vraag iemand van het MT als hij anders moet.'
       return false
     }
     if (error) {

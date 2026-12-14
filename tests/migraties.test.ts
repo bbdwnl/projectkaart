@@ -692,6 +692,44 @@ describe('planning: projectmanagers plannen zoals het MT (beslissing 59)', () =>
   })
 })
 
+describe('accounts: het MT verbetert namen (beslissing 60)', () => {
+  const naam = (sub: string) => db.query<{ naam: string | null }>(`select naam from public.profielen where id = $1`, [sub]).then(r => r.rows[0]!.naam)
+
+  it('laat het MT de naam van een ander verbeteren, uniek en niet leeg; verder niets', async () => {
+    // Iedere medewerker leest wie er een account heeft, met het e-mailadres (zo was het al).
+    expect(await als(MICHIEL, `select email from public.profielen where id = $1`, [BENNO.sub])).toEqual([{ email: BENNO.email }])
+    // Het MT verbetert een typefout; spaties worden netjes.
+    expect(await als(BENNO, `update public.profielen set naam = '  Michiel   Typo ' where id = $1 returning naam`, [MICHIEL.sub])).toEqual([{ naam: 'Michiel Typo' }])
+    // Een naam die een ander al heeft (ook met andere hoofdletters), of geen naam: niet.
+    await expect(als(BENNO, `update public.profielen set naam = 'benno van bergen' where id = $1`, [MICHIEL.sub])).rejects.toThrow(/al iemand anders/)
+    await expect(als(BENNO, `update public.profielen set naam = null where id = $1`, [MICHIEL.sub])).rejects.toThrow()
+    await expect(als(BENNO, `update public.profielen set naam = ' ' where id = $1`, [MICHIEL.sub])).rejects.toThrow()
+    // Alleen de naam: de rol en het e-mailadres niet.
+    await expect(als(BENNO, `update public.profielen set rol = 'mt' where id = $1`, [MICHIEL.sub])).rejects.toThrow()
+    await expect(als(BENNO, `update public.profielen set email = 'x@bbdw.nl' where id = $1`, [MICHIEL.sub])).rejects.toThrow()
+    // Wie niet in het MT zit, wijzigt geen andere naam, en de eigen naam ook niet meer.
+    expect(await als(MICHIEL, `update public.profielen set naam = 'Benno' where id = $1 returning id`, [BENNO.sub])).toHaveLength(0)
+    expect(await als(MICHIEL, `update public.profielen set naam = 'Michiel' where id = $1 returning id`, [MICHIEL.sub])).toHaveLength(0)
+    expect(await naam(BENNO.sub)).toBe('Benno van Bergen')
+    await als(BENNO, `update public.profielen set naam = 'Michiel' where id = $1`, [MICHIEL.sub])
+    expect(await naam(MICHIEL.sub)).toBe('Michiel')
+  })
+
+  it('laat het MT de eigen naam niet wijzigen of leegmaken, en geen naam kiezen voor wie er nog geen opgaf', async () => {
+    // De eigen naam: niet (anders teken je even onder andermans naam af en zet je hem terug); een ander van het MT wel.
+    expect(await als(BENNO, `update public.profielen set naam = 'Michiel X' where id = $1 returning id`, [BENNO.sub])).toHaveLength(0)
+    expect(await als(BENNO, `update public.profielen set naam = null where id = $1 returning id`, [BENNO.sub])).toHaveLength(0)
+    expect(await als(BENNO, `update public.profielen set naam = '  ' where id = $1 returning id`, [BENNO.sub])).toHaveLength(0)
+    expect(await naam(BENNO.sub)).toBe('Benno van Bergen')
+    // Nog geen naam (nooit verder gekomen dan de inloglink): die kiest de persoon zelf, één keer.
+    const NIEUW = { sub: '00000000-0000-0000-0000-000000000012', email: 'nieuw@bbdw.nl', app_metadata: { provider: 'email' }, user_metadata: {}, amr: ingelogd() }
+    await db.query(`insert into auth.users (id, email) values ($1, $2)`, [NIEUW.sub, NIEUW.email])
+    expect(await als(BENNO, `update public.profielen set naam = 'Gekozen door het MT' where id = $1 returning id`, [NIEUW.sub])).toHaveLength(0)
+    expect(await als(NIEUW, `update public.profielen set naam = 'Nieuwe Collega' where id = $1 returning naam`, [NIEUW.sub])).toEqual([{ naam: 'Nieuwe Collega' }])
+    expect(await als(NIEUW, `update public.profielen set naam = 'Anders' where id = $1 returning id`, [NIEUW.sub])).toHaveLength(0)
+  })
+})
+
 describe('deellinks', () => {
   const SERVER = { role: 'service_role' }
   const ANONIEM = { role: 'anon' }

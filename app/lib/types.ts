@@ -307,6 +307,12 @@ export interface Adres {
 }
 
 /**
+ * Een account: wie met een eigen BBDW-adres heeft ingelogd (tabel profielen). De naam gaf hij de eerste keer zelf op;
+ * daarna verbetert alleen het MT hem (Instellingen → Accounts, beslissing 60). Rol en e-mailadres staan vast.
+ */
+export interface Account { id: string, email: string, naam: string | null, rol: 'mt' | 'medewerker' }
+
+/**
  * Een blok op Planning (beslissing 56): iemand werkt vanaf een werkdag en een uur een aantal werkuren aan een project.
  * Zonder project is het afwezig (vakantie, vrij). tot is de laatste werkdag waar het blok op valt; die rekent de database
  * uit. Wie het laatst wijzigde en wanneer vult de database in.

@@ -1087,6 +1087,21 @@ body:has(.feedback-paneel) .foto-fab{visibility:hidden}
   .globale-lijst .acties{grid-column:2;grid-row:1}
 }
 
+/* instellingen: accounts (beslissing 60) */
+.accounts-lijst .kolkop,.accounts-lijst .rij-hoofd{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.3fr);grid-template-areas:none}
+.accounts-lijst .veld{width:100%;border-color:transparent;background:transparent;font-size:15px;font-weight:700}
+.accounts-lijst .veld:hover,.accounts-lijst .veld:focus{border-color:var(--zwart);background:var(--wit)}
+.accounts-lijst .veld::placeholder{font-weight:400}
+.accounts-lijst .veld:disabled{border-color:transparent;background:transparent;color:inherit;opacity:1;cursor:default}
+.accounts-mail{font-size:14px;overflow-wrap:anywhere}
+.accounts-planning{display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:20px}
+.accounts-letop{color:var(--oker-diep);font-size:12.5px;line-height:17px}
+.accounts-zonder{margin:16px 0 0}
+@media (max-width:900px){
+  .accounts-lijst .kolkop{display:none}
+  .accounts-lijst .rij-hoofd{grid-template-columns:minmax(0,1fr);gap:2px;padding:10px 14px}
+}
+
 /* details: tekeningen */
 .tekeninglijst .kolkop,.tekeninglijst .rij-hoofd{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 140px auto}
 .tekeninglijst .veld{width:100%;border-color:transparent;background:transparent;font-size:15px;font-weight:700}

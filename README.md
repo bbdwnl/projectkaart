@@ -133,7 +133,7 @@ Alleen e-mailadressen op `@bbdw.nl` komen erin. De database maakt voor een ander
 Een inlog blijft geldig zolang je de app gebruikt; na 30 dagen zonder gebruik ben je uitgelogd (`inlogduur()` en
 `ik_ben_actief()` in de migratie inlog_verlengt, `INLOGDUUR_DAGEN` in `app/lib/inlog.ts`). Daarna vraag je een nieuwe link aan. Bij de eerste inlog
 vraagt de app je naam: die staat in het logboek en bij wat je aftekent. Je kiest hem één keer, en niet een naam
-die een collega al heeft; daarna wijzigt alleen een beheerder hem (stap 5), zodat niemand onder andermans naam aftekent.
+die een collega al heeft; daarna verbetert alleen het MT hem, en niet de eigen naam (Instellingen → Accounts, stap 12), zodat niemand onder andermans naam aftekent.
 
 8. **Scherm op de afdeling (presentatiemodus).** `https://projectkaart.bbdw.nl/presentatie` toont het
    projectenoverzicht zonder menu, passend op het scherm (beslissing 53). Inrichten, één keer op de computer achter het
@@ -167,6 +167,10 @@ die een collega al heeft; daarna wijzigt alleen een beheerder hem (stap 5), zoda
     Die lijst geeft nu rechten: zet er alleen mensen op die nu projectmanager zijn. Heeft iemand op de lijst nog geen
     account, dan plant een nieuwe collega met dezelfde voornaam als projectmanager; hebben twee accounts dezelfde
     voornaam, dan plant geen van beiden als projectmanager.
+
+12. **Accounts (beslissing 60).** Eerst de migratie `20261214120000_accounts.sql` (`supabase db push`), dan de app
+    deployen. Onder Instellingen → Accounts ziet het MT wie er heeft ingelogd, met naam en e-mailadres, en verbetert
+    het een naam met een typefout.
 
 ## Opbouw
 

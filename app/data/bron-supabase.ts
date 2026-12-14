@@ -1,7 +1,7 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 import type { Bron, InstellingRij, Luister, NieuwControlepunt, NieuweUitzondering } from './bron'
 import { BronFout } from './bron'
-import type { Actie, Adres, Blok, ProjectDiscipline, Controlepunt, Deellink, Dossierfoto, Feedback, Financien, Leverancier, LogRegel, Opmerking, Project, ProjectLeverancier, Taak, Tekening, Uitzondering } from '~/lib/types'
+import type { Account, Actie, Adres, Blok, ProjectDiscipline, Controlepunt, Deellink, Dossierfoto, Feedback, Financien, Leverancier, LogRegel, Opmerking, Project, ProjectLeverancier, Taak, Tekening, Uitzondering } from '~/lib/types'
 import { fotoPad } from '~/lib/controle'
 import type { ExternAntwoord } from '~/lib/deellink'
 
@@ -269,6 +269,17 @@ export function maakSupabaseBron(sb: SupabaseClient): Bron {
     },
     async plantOveral() {
       return uitkomst(await sb.rpc('plant_overal'), 'nagaan wie er plant') === true
+    },
+    async accounts() {
+      return uitkomst(await sb.from('profielen').select('id, email, naam, rol').order('naam', { nullsFirst: false }).order('email'), 'de accounts laden') as Account[]
+    },
+    async wijzigAccountnaam(id, naam) {
+      const res = await sb.from('profielen').update({ naam }).eq('id', id).select('id, email, naam, rol')
+      // 23505: een ander account heeft die naam al (naam_uniek in de migraties).
+      if (res.error?.code === UNIEK) throw new BronFout(`${naam.trim()} is al de naam van een ander account. Zet er bijvoorbeeld een achternaam of voorletter bij.`)
+      const [rij] = uitkomst(res, 'de naam wijzigen') as Account[]
+      if (!rij) throw new BronFout('Je hebt geen rechten om de naam te wijzigen.')
+      return rij
     },
     async adressen() {
       return uitkomst(await sb.from('adressen').select('naam, email').order('naam'), 'de e-mailadressen laden') as Adres[]

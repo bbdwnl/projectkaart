@@ -5,11 +5,13 @@ import type { Leverancier, ProjectLeverancier } from '~/lib/types'
 // het MT past die aan): mensen per rol, de namen in de keuzelijsten, het takenpakket en wat er bij elke overdracht klaar
 // moet zijn. Alle tabbladen blijven staan bij wisselen, zodat wat je nog niet opsloeg niet verloren gaat. Copilot: je eigen
 // sleutel voor de MCP-server (iedereen). Feedback: wat collega's met de knop Feedback stuurden (alleen het MT, beslissing 54).
+// Accounts: wie er heeft ingelogd, met naam en e-mailadres; het MT verbetert er een naam (alleen het MT, beslissing 60).
 useHead({ title: 'Instellingen · Projectkaart' })
-type Tab = 'leveranciers' | 'mensen' | 'keuzelijsten' | 'takenpakket' | 'overdracht' | 'uitzonderingen' | 'copilot' | 'feedback'
+type Tab = 'leveranciers' | 'mensen' | 'accounts' | 'keuzelijsten' | 'takenpakket' | 'overdracht' | 'uitzonderingen' | 'copilot' | 'feedback'
 const ALLE_TABS: { id: Tab, naam: string }[] = [
   { id: 'leveranciers', naam: 'Leveranciers' },
   { id: 'mensen', naam: 'Mensen' },
+  { id: 'accounts', naam: 'Accounts' },
   { id: 'keuzelijsten', naam: 'Keuzelijsten' },
   { id: 'takenpakket', naam: 'Takenpakket' },
   { id: 'overdracht', naam: 'Overdracht' },
@@ -19,10 +21,10 @@ const ALLE_TABS: { id: Tab, naam: string }[] = [
 ]
 const tab = useTabblad<Tab>('leveranciers', ALLE_TABS.map(t => t.id))
 const { gebruiker } = useGebruiker()
-/** Feedback leest alleen het MT: anderen zien het tabblad niet. De pil telt wat nog open staat. */
+/** Feedback en Accounts ziet alleen het MT: anderen zien die tabbladen niet. De pil telt de open feedback. */
 const feedbackOpen = ref(0)
 const TABS = computed(() => ALLE_TABS
-  .filter(t => t.id !== 'feedback' || gebruiker.value?.isMt)
+  .filter(t => (t.id !== 'feedback' && t.id !== 'accounts') || gebruiker.value?.isMt)
   .map(t => (t.id === 'feedback' && feedbackOpen.value ? { ...t, pil: { licht: 'open' as const, tekst: String(feedbackOpen.value) } } : t)))
 const bron = useBron()
 const { toon } = useToast()
@@ -116,6 +118,8 @@ async function weg(l: Leverancier) {
 
     <PaginaTabs v-model="tab" :tabs="TABS" label="Instellingen" />
     <InstellingenMensen v-show="tab === 'mensen'" />
+    <InstellingenAccounts v-if="gebruiker?.isMt" v-show="tab === 'accounts'" />
+    <p v-else-if="tab === 'accounts'" class="leeg-staat">De accounts ziet alleen het MT.</p>
     <InstellingenKeuzelijsten v-show="tab === 'keuzelijsten'" />
     <InstellingenTakenpakket v-show="tab === 'takenpakket'" />
     <InstellingenOverdracht v-show="tab === 'overdracht'" />

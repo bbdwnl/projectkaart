@@ -1,4 +1,4 @@
-import type { Actie, ActieWijziging, Blok, BlokInvoer, IsoDatum, Feedback, NieuweFeedback, Adres, Discipline, DisciplineWijziging, ProjectDiscipline, Controlepunt, ControlepuntWijziging, Deellink, Dossierfoto, Plek, Tekening, Fase, Financien, Leverancier, LeverancierWijziging, NieuweLeverancier, NieuwProject, ProjectLeverancier, LogRegel, Opmerking, Project, ProjectWijziging, Taak, TaakWijziging, Uitzondering, UitzonderingStatus } from '~/lib/types'
+import type { Account, Actie, ActieWijziging, Blok, BlokInvoer, IsoDatum, Feedback, NieuweFeedback, Adres, Discipline, DisciplineWijziging, ProjectDiscipline, Controlepunt, ControlepuntWijziging, Deellink, Dossierfoto, Plek, Tekening, Fase, Financien, Leverancier, LeverancierWijziging, NieuweLeverancier, NieuwProject, ProjectLeverancier, LogRegel, Opmerking, Project, ProjectWijziging, Taak, TaakWijziging, Uitzondering, UitzonderingStatus } from '~/lib/types'
 import type { ExternAntwoord } from '~/lib/deellink'
 
 /** Waar de gegevens vandaan komen: Supabase (bron-supabase.ts). De schermen praten alleen met deze interface. */
@@ -82,6 +82,11 @@ export interface Bron {
   wijzigPlanning(w: { bewaar: BlokInvoer[], weg: string[] }): Promise<void>
   /** Planning: plan ik overal, zoals het MT (het MT of een projectmanager, beslissing 59)? Zegt de database. */
   plantOveral(): Promise<boolean>
+
+  /** Accounts: wie met een eigen BBDW-adres heeft ingelogd, met naam, e-mailadres en rol (beslissing 60). */
+  accounts(): Promise<Account[]>
+  /** Accounts: de naam van een account verbeteren (alleen het MT; uniek, minstens twee tekens). */
+  wijzigAccountnaam(id: string, naam: string): Promise<Account>
 
   /** De e-mailadressen van actiehouders. */
   adressen(): Promise<Adres[]>
