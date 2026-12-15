@@ -9,8 +9,9 @@ import { actiepunten, type Actiepunt } from '~/lib/actiepunten'
 
 // De lopende projecten in vier kolommen: haalbaarheid, ontwikkeling, uitvoering en nazorg. Per kolom het dringendste
 // bovenaan; met de knoppen boven de kolommen zie je er één over de hele breedte. Daarnaast een planningsoverzicht (de
-// projecten in de tijd, op hun harde datums), te filteren op fase, wat daarin opvalt, en de actiepunten
-// uit het overleg van alle projecten (beslissing 52). Leads staan
+// projecten in de tijd, op hun harde datums), te filteren op fase, de Overall Planning (de afbouw van alle projecten
+// met KTP, MTP en LTP, beslissing 64), wat in de planning opvalt, en de actiepunten uit het overleg van alle projecten
+// (beslissing 52). Leads staan
 // onder Acquisitie. Afgehandelde nazorg staat er alleen als je die laat zien, apart onderaan de kolom Nazorg.
 useHead({ title: 'Projecten · Projectkaart' })
 const bron = useBron()
@@ -24,7 +25,7 @@ const catalogus = ref<Uitzondering[]>([])
 const alleActies = ref<Actie[]>([])
 const zoek = ref('')
 const { sortering, wie, pl, oz, prio, afgehandeld } = useOverzichtKeuze('/')
-const weergave = useTabblad<'kolommen' | 'planning' | 'aandachtspunten' | 'actiepunten'>('kolommen', ['kolommen', 'planning', 'aandachtspunten', 'actiepunten'])
+const weergave = useTabblad<'kolommen' | 'planning' | 'overall' | 'aandachtspunten' | 'actiepunten'>('kolommen', ['kolommen', 'planning', 'overall', 'aandachtspunten', 'actiepunten'])
 /** Wat opvalt in de planning, het ernstigste eerst; de pil op het tabblad krijgt de kleur daarvan. */
 const punten = computed(() => signalen(projecten.value, nu))
 /** De acties van alle projecten; de pil op het tabblad telt wat open staat, in baksteen als er iets te laat is. */
@@ -36,6 +37,7 @@ const pilActies = computed(() => {
 const tabs = computed(() => [
   { id: 'kolommen' as const, naam: 'Overzicht' },
   { id: 'planning' as const, naam: 'Planningsoverzicht' },
+  { id: 'overall' as const, naam: 'Overall Planning' },
   { id: 'aandachtspunten' as const, naam: 'Aandachtspunten', pil: punten.value.length ? { licht: SOORTEN[punten.value[0]!.soort].licht, tekst: String(punten.value.length) } : null },
   { id: 'actiepunten' as const, naam: 'Actiepunten', pil: pilActies.value },
 ])
@@ -197,6 +199,7 @@ async function maakProject() {
     <div v-if="stand === 'laden'" class="laden" aria-busy="true"><span class="laden-regel" /><span class="laden-regel" /></div>
     <div v-else-if="stand === 'fout'" class="leeg-staat">{{ fout }} <button type="button" class="link" @click="laad()">Probeer het opnieuw</button></div>
     <PlanningOverzicht v-else-if="weergave === 'planning'" :projecten="projecten" fasefilter />
+    <PlanningOverall v-else-if="weergave === 'overall'" :projecten="projecten" :nu="nu" />
     <PlanningSignalen v-else-if="weergave === 'aandachtspunten'" :lijst="punten" />
     <PlanningActiepunten v-else-if="weergave === 'actiepunten'" :lijst="actieLijst" :nu="nu" @gereed="zetGereed" />
     <template v-else>

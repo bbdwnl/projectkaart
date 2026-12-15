@@ -259,6 +259,9 @@
   & .plan-scroll{box-shadow:none}
   & .plan-lbl a,& .plan-lbl b{font-weight:600;font-size:13px}
   & .plan-groep{font-weight:600;font-size:14px;letter-spacing:0}
+  & .ov-kop{top:48px}
+  & .ov-zone{font-weight:700;font-size:15px}
+  & .ov-spoor{min-height:34px}
 
   /* details, geld, logboek, open punten */
   & .gegevens{gap:12px}

@@ -26,7 +26,7 @@ export interface PlanRegel {
 }
 
 /** Hoe lang de balk van een afbouw zonder opleverdatum vervagend doorloopt. */
-const OPEN_DAGEN = 120
+export const OPEN_DAGEN = 120
 
 const STAP_VANAF: Record<string, Stap> = {
   datum_casco: 0, datum_voorbereiding: 0, datum_inkoop: 1, datum_afbouw: 2,
@@ -95,19 +95,22 @@ export const eind = (r: PlanRegel) => r.segmenten.reduce((m, s) => Math.max(m, s
 
 const maand = (j: number, m: number) => new Date(j, m, 1)
 
-/**
- * De tijdas: vanaf de vorige maand tot de laatste einddatum, minstens anderhalf jaar en hoogstens drie jaar.
- * pos geeft de plek van een datum in procenten.
- */
-export function tijdas(regels: PlanRegel[], nu: Date) {
-  const van = maand(nu.getFullYear(), nu.getMonth() - 1)
-  const laatste = Math.max(...regels.map(eind), maand(nu.getFullYear(), nu.getMonth() + 17).getTime())
-  const l = new Date(laatste)
-  const tot = new Date(Math.min(maand(l.getFullYear(), l.getMonth() + 1).getTime(), maand(van.getFullYear(), van.getMonth() + 36).getTime()))
+/** Een tijdas van de ene maand tot de andere: de maanden, en pos geeft de plek van een datum in procenten. */
+export function asTussen(van: Date, tot: Date) {
   const maanden: Date[] = []
   for (let d = van; d < tot; d = maand(d.getFullYear(), d.getMonth() + 1)) maanden.push(d)
   const pos = (d: Date) => Math.max(0, Math.min(100, (d.getTime() - van.getTime()) / (tot.getTime() - van.getTime()) * 100))
   return { van, tot, maanden, pos }
+}
+export type Tijdas = ReturnType<typeof asTussen>
+
+/** De tijdas: vanaf de vorige maand tot de laatste einddatum, minstens anderhalf jaar en hoogstens drie jaar. */
+export function tijdas(regels: PlanRegel[], nu: Date): Tijdas {
+  const van = maand(nu.getFullYear(), nu.getMonth() - 1)
+  const laatste = Math.max(...regels.map(eind), maand(nu.getFullYear(), nu.getMonth() + 17).getTime())
+  const l = new Date(laatste)
+  const tot = new Date(Math.min(maand(l.getFullYear(), l.getMonth() + 1).getTime(), maand(van.getFullYear(), van.getMonth() + 36).getTime()))
+  return asTussen(van, tot)
 }
 
 /** Per maand hoeveel projecten er lopen: een project telt mee als een stuk van zijn balk in die maand valt. */

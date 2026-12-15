@@ -18,11 +18,11 @@ export function plusDagen(d: Date, n: number): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 }
 
-/** Een maand later, op dezelfde tijd; van 31 januari naar 28 (of 29) februari, net als in Postgres. */
-export function plusMaand(d: Date): Date {
+/** Een maand later (of n maanden), op dezelfde tijd; van 31 januari naar 28 (of 29) februari, net als in Postgres. */
+export function plusMaand(d: Date, n = 1): Date {
   const r = new Date(d)
   r.setDate(1)
-  r.setMonth(r.getMonth() + 1)
+  r.setMonth(r.getMonth() + n)
   r.setDate(Math.min(d.getDate(), new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate()))
   return r
 }

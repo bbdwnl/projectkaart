@@ -739,6 +739,60 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 @media (max-width:760px){.plan{--plan-lbl:170px}}
 @media print{.plan-scroll{overflow:visible;box-shadow:none}.plan-in{min-width:0}}
 
+/* ---------- Overall Planning (beslissing 64): klassen ov-, in het raam van het planningsoverzicht ----------
+   De balken hebben de fasekleur van Instellingen; het rood is dat van het voorbeeld van de opdrachtgever. De lijnen staan
+   één keer over alle rijen: raster en grenzen onder de balken (zo blijft het aantal weken leesbaar), vandaag
+   erboven. */
+.ov{--plan-lbl:282px;--ov-rail:34px;--ov-rood:#c73b2b;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ov-telling{margin:20px 0 6px;color:var(--zwart)}
+.plan-legenda i.ov-legenda-casco{border:1px dashed #e68c80;background:#fcf2f0}
+.plan-legenda i.ov-legenda-open{background:linear-gradient(90deg,var(--stil) 25%,transparent)}
+.plan-legenda i.ov-legenda-vandaag{width:3px;height:14px;border-radius:0;background:var(--ov-rood)}
+.plan-legenda i.ov-legenda-grens{width:0;height:14px;border-radius:0;border-left:2px dashed var(--ov-rood)}
+.ov-in{min-width:920px;padding-bottom:0;container-type:inline-size}
+.ov-kop{position:relative;z-index:6;display:grid;grid-template-columns:calc(var(--ov-rail) + var(--plan-lbl)) minmax(0,1fr);border-bottom:var(--rand);background:var(--wit)}
+.ov-kop-lbl{position:sticky;left:0;z-index:5;display:flex;align-items:flex-end;padding:0 12px 5px calc(var(--ov-rail) + 12px);background:var(--wit)}
+.ov-kop-spoor{position:relative;height:84px;margin-right:14px}
+.ov-vandaag-tekst{position:absolute;top:5px;z-index:4;transform:translateX(-50%);padding:3px 7px;border-radius:var(--rond);background:var(--ov-rood);color:var(--wit);font-size:10.5px;line-height:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ov-zone{position:absolute;top:26px;text-align:center;font-weight:900;font-size:17px;line-height:22px;letter-spacing:-.01em}
+.ov-jaar{position:absolute;top:50px;padding-left:4px;font-size:11.5px;line-height:15px;font-weight:700}
+.ov-maand{position:absolute;bottom:3px;padding-left:3px;font-size:9.5px;line-height:14px;color:var(--stil)}
+.ov-vel{position:relative}
+.ov-lijnen{position:absolute;inset:0 14px 0 calc(var(--ov-rail) + var(--plan-lbl));z-index:1;pointer-events:none}
+.ov-lijnen.boven{z-index:3}
+.ov-raster{position:absolute;top:0;bottom:0;width:1px;background:#e9e9e5}
+.ov-raster.jaar{background:#c9c9c3}
+.ov-grens,.ov-vandaag{position:absolute;top:0;bottom:0;pointer-events:none}
+.ov-grens{margin-left:-1px;border-left:2px dashed var(--ov-rood)}
+.ov-vandaag{z-index:3;width:3px;margin-left:-1.5px;background:var(--ov-rood)}
+.ov-kop .ov-grens,.ov-kop .ov-vandaag{top:22px}
+.ov-groep{position:relative;display:grid;grid-template-columns:var(--ov-rail) minmax(0,1fr)}
+.ov-groep+.ov-groep::before{content:"";position:absolute;z-index:5;top:-1px;left:0;right:0;height:2px;background:var(--ov-rood)}
+.ov-rail{position:sticky;left:0;z-index:5;display:flex;justify-content:center;background:var(--ov-kleur);color:var(--ov-inkt);font-weight:900;font-size:13px;letter-spacing:.06em}
+.ov-rail span{position:sticky;top:170px;align-self:flex-start;padding:10px 0;writing-mode:vertical-rl;transform:rotate(180deg)}
+.ov-rijen{min-width:0}
+.ov-rij{--ov-rij:var(--wit);display:grid;grid-template-columns:var(--plan-lbl) minmax(0,1fr);background:var(--ov-rij)}
+.ov-rij:nth-child(odd){--ov-rij:var(--grijs-2)}
+.ov-rij .plan-lbl{position:sticky;left:var(--ov-rail);z-index:4;padding:4px 10px 4px 12px;background:var(--ov-rij)}
+.ov-rij .plan-lbl a{font-size:13px;line-height:16px}
+.ov-rij .plan-lbl small{font-size:11px;line-height:14px}
+.ov-spoor{position:relative;min-height:38px;margin-right:14px}
+.ov-balk,.ov-casco{position:absolute;top:50%;height:18px;margin-top:-9px;z-index:2;display:flex;align-items:center;overflow:hidden;white-space:nowrap;font-style:normal;container-type:inline-size}
+.ov-balk{border-radius:4px;background:var(--ov-kleur);color:var(--ov-inkt);font-size:11px;font-weight:700}
+.ov-balk.rechts{justify-content:flex-end}
+.ov-balk.rechts span{padding:0 6px 0 0}
+.ov-balk.open{-webkit-mask-image:linear-gradient(90deg,#000 25%,transparent);mask-image:linear-gradient(90deg,#000 25%,transparent)}
+.ov-casco{border:1px dashed #e68c80;border-right:0;background:#fcf2f0;color:var(--baksteen-diep);font-size:10px}
+.ov-balk span,.ov-casco span{padding-left:6px}
+@container (max-width:31px){.ov-balk span,.ov-casco span{display:none}}
+@container (max-width:1180px){.lang .ov-maand:not(.kwartaal){visibility:hidden}}
+.ov-zonder{margin:14px 0 0}
+.ov-zonder b{color:var(--zwart)}
+/* Past alles op het scherm, dan blijft de kop met KTP, MTP en LTP onder de balk staan bij het scrollen. */
+@media (min-width:1020px){.ov .plan-scroll{overflow:visible;overflow:clip}.ov-kop{position:sticky;top:64px}}
+@media (max-width:760px){.ov{--plan-lbl:178px;--ov-rail:24px}.ov-in{min-width:860px}.ov-zone{font-size:15px}}
+@media print{.ov-kop{position:relative;top:0}.ov-rij{break-inside:avoid}}
+
 /* ---------- Planning (beslissing 56): klassen ip- ---------- */
 .ip-projecten{border:var(--rand);border-radius:var(--radius);background:var(--wit);box-shadow:var(--zacht);padding:14px 16px 12px;margin:22px 0 14px}
 .ip-projecten-kop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px 20px;flex-wrap:wrap}
