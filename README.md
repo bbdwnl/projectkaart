@@ -183,6 +183,10 @@ die een collega al heeft; daarna verbetert alleen het MT hem, en niet de eigen n
     dan de app deployen. Vanaf de migratie plant iedere medewerker in elke rij en haalt elk blok weg, ook wat het MT
     plande; de app die dan nog live staat, werkt daar al goed mee.
 
+15. **Geschiedenis van Planning (beslissing 65).** Eerst de migratie `20261215150000_planning_geschiedenis.sql`
+    (`supabase db push`), dan de app deployen. Vanaf de migratie schrijft de database elke wijziging op Planning op;
+    na de deploy staat dat op `/planning` onder Geschiedenis, tot twee maanden terug.
+
 ## Opbouw
 
 | Map | Wat |

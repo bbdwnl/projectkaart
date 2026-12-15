@@ -555,6 +555,73 @@ describe('planning: iedereen plant (beslissing 63)', () => {
   })
 })
 
+describe('planning: de geschiedenis (beslissing 65)', () => {
+  const id = (n: number) => `00000000-0000-4000-8000-0000000000d${n}`
+  const rij = (n: number, persoon: string, van: string, uren: number, notitie: string | null = null) => ({ id: id(n), persoon, project_id: projectId, van, van_uur: 0, uren, notitie })
+  const wijzig = (wie: object, bewaar: object[], weg: string[] = [], hoofd?: string[]) => (hoofd
+    ? als(wie, `select public.planning_wijzigen($1::jsonb, $2::uuid[], $3::uuid[])`, [JSON.stringify(bewaar), weg, hoofd])
+    : als(wie, `select public.planning_wijzigen($1::jsonb, $2::uuid[])`, [JSON.stringify(bewaar), weg]))
+  interface Regel { id: number, handeling: number, door: string, blok_id: string, hoofd: boolean | null, oud: Record<string, unknown> | null, nieuw: Record<string, unknown> | null }
+  const regels = (wie: object = MICHIEL) => als<Regel>(wie, `select id, handeling, door, blok_id, hoofd, oud, nieuw from public.planning_logboek order by id`)
+  const leeg = () => db.exec(`delete from public.planning; delete from public.planning_logboek;`)
+  beforeAll(leeg)
+
+  it('schrijft per blok op wie het inplande, wijzigde en weghaalde, met hoe het was', async () => {
+    const naam = (await db.query<{ naam: string }>(`select naam from public.projecten where id = $1`, [projectId])).rows[0]!.naam
+    await wijzig(BENNO, [rij(1, 'Tess', '2026-12-07', 8, 'VO')], [], [id(1)])
+    await wijzig(MICHIEL, [rij(1, 'Nuria', '2026-12-08', 4, 'VO')], [], [id(1)])
+    // Opslaan zonder iets te wijzigen: geen regel.
+    await wijzig(MICHIEL, [rij(1, 'Nuria', '2026-12-08', 4, 'VO')], [], [id(1)])
+    await wijzig(MICHIEL, [], [id(1)], [id(1)])
+    const r = await regels()
+    const eerst = { persoon: 'Tess', project_id: projectId, project: naam, van: '2026-12-07', van_uur: 0, uren: 8, notitie: 'VO' }
+    const toen = { ...eerst, persoon: 'Nuria', van: '2026-12-08', uren: 4 }
+    expect(r.map(x => [x.door, x.oud, x.nieuw])).toEqual([
+      ['Benno van Bergen', null, eerst],
+      ['Michiel', eerst, toen],
+      ['Michiel', toen, null],
+    ])
+    expect(new Set(r.map(x => x.handeling)).size).toBe(3)
+    await leeg()
+  })
+
+  it('houdt bij elkaar wat in één keer gebeurde, en weet welk blok de gebruiker zelf aanraakte', async () => {
+    await wijzig(BENNO, [rij(1, 'Tess', '2026-12-07', 8)])
+    await wijzig(BENNO, [rij(2, 'Tess', '2026-12-07', 4), rij(1, 'Tess', '2026-12-08', 8)], [], [id(2)])
+    const [oud, nieuw, mee] = await regels()
+    // De app van voor deze beslissing (en een wijziging rechtstreeks op de tabel) geeft niets mee: onbekend.
+    expect(oud!.hoofd).toBeNull()
+    expect([nieuw!.hoofd, mee!.hoofd]).toEqual([true, false])
+    expect(nieuw!.handeling).toBe(mee!.handeling)
+    await als(MICHIEL, `delete from public.planning where id = $1`, [id(2)])
+    expect((await regels()).at(-1)).toMatchObject({ door: 'Michiel', blok_id: id(2), hoofd: null, nieuw: null })
+    await leeg()
+  })
+
+  it('is voor medewerkers te lezen en door niemand te wijzigen', async () => {
+    await wijzig(BENNO, [rij(1, 'Tess', '2026-12-07', 8)])
+    expect(await regels()).toHaveLength(1)
+    expect(await regels(VREEMD)).toHaveLength(0)
+    expect(await als({ role: 'anon' }, `select id from public.planning_logboek`, [], 'anon')).toHaveLength(0)
+    for (const wie of [BENNO, MICHIEL]) {
+      await expect(als(wie, `insert into public.planning_logboek (door, blok_id, oud) values ('Nep', $1, '{}')`, [id(1)])).rejects.toThrow()
+      expect(await als(wie, `update public.planning_logboek set door = 'Nep' returning id`)).toHaveLength(0)
+      expect(await als(wie, `delete from public.planning_logboek returning id`)).toHaveLength(0)
+      await expect(als(wie, `select public.planning_foto(p) from public.planning p`)).rejects.toThrow()
+    }
+    await leeg()
+  })
+
+  it('gaat twee maanden terug: ouder is niet te lezen, en gaat weg bij de volgende wijziging', async () => {
+    await db.query(`insert into public.planning_logboek (op, door, blok_id, oud) values
+      (now() - interval '2 months 1 day', 'Oud', $1, '{}'), (now() - interval '1 month 25 days', 'Nog net', $1, '{}')`, [id(1)])
+    expect((await regels()).map(r => r.door)).toEqual(['Nog net'])
+    await wijzig(MICHIEL, [rij(1, 'Tess', '2026-12-07', 8)])
+    expect((await db.query<{ door: string }>(`select door from public.planning_logboek order by id`)).rows.map(r => r.door)).toEqual(['Nog net', 'Michiel'])
+    await leeg()
+  })
+})
+
 describe('accounts: het MT verbetert namen (beslissing 60)', () => {
   const naam = (sub: string) => db.query<{ naam: string | null }>(`select naam from public.profielen where id = $1`, [sub]).then(r => r.rows[0]!.naam)
 

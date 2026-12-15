@@ -15,7 +15,8 @@ import type { Open } from '~/components/inplannen/InplannenVenster.vue'
 // Beslissing 57: iedereen heeft een werkweek (uren, vaste vrije dagdelen; onder Instellingen) en de planning gaat om
 // de vrije dagdelen heen zoals om afwezig. Naast weken ook een maand.
 //
-// Beslissing 63: iedereen plant, in elke rij, en wijzigt of haalt elk blok weg, ook wat het MT plande.
+// Beslissing 63: iedereen plant, in elke rij, en wijzigt of haalt elk blok weg, ook wat het MT plande. Wie wat deed, staat
+// twee maanden lang onder Geschiedenis (beslissing 65).
 useHead({ title: 'Planning · Projectkaart' })
 const bron = useBron()
 const { gebruiker } = useGebruiker()
@@ -306,7 +307,7 @@ function los() {
   }
   if (!gesleept) return tikOpBlok(s.blok, s.bij)
   if (s.soort === 'rek') {
-    if (uren !== s.blok.uren) voerUit({ bewaar: [metPlek(s.blok, begin(s.blok), uren)], weg: [] }, `${naamVan(s.blok)}: ${duur(uren)}`)
+    if (uren !== s.blok.uren) voerUit({ bewaar: [metPlek(s.blok, begin(s.blok), uren)], weg: [], hoofd: [s.blok.id] }, `${naamVan(s.blok)}: ${duur(uren)}`)
     return
   }
   if (!d || (d.persoon === s.blok.persoon && d.start === begin(s.blok))) return
@@ -356,7 +357,7 @@ function klikBlok(b: Blok, m: number) {
     const op = Math.max(begin(b) + 1, Math.min(einde(b) - 1, Math.round(m)))
     voerUit(knip(b, op, () => crypto.randomUUID()), `${naamVan(b)} geknipt op ${beginTekst(op)}`)
   } else if (gereedschap.value === 'weghalen') {
-    voerUit({ bewaar: [], weg: [b.id] }, `${naamVan(b)} weggehaald`)
+    voerUit({ bewaar: [], weg: [b.id], hoofd: [b.id] }, `${naamVan(b)} weggehaald`)
   }
 }
 function klikLeeg(persoon: string, m: number) {
@@ -366,6 +367,7 @@ function klikLeeg(persoon: string, m: number) {
 
 // ---------- het venster ----------
 const open = ref<Open | null>(null)
+const geschiedenis = ref(false)
 function klaar(w: Wijziging, wat: string) {
   open.value = null
   gekozen.value = null
@@ -374,7 +376,7 @@ function klaar(w: Wijziging, wat: string) {
 
 // ---------- toetsen ----------
 function toets(e: KeyboardEvent) {
-  if (open.value || (e.target as HTMLElement)?.closest?.('input, textarea, select')) return
+  if (open.value || geschiedenis.value || (e.target as HTMLElement)?.closest?.('input, textarea, select')) return
   if (e.key === 'Escape') {
     if (sleep.value) stop()
     else if (gekozen.value) gekozen.value = null
@@ -433,10 +435,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
           </div>
         </div>
       </div>
-      <p class="ip-tip klein">
-        <template v-if="bewerken">{{ tip }}</template>
-        <template v-else>Hier zie je wie wanneer aan welk project werkt; tik op een blok voor meer. Inplannen kan op een groter scherm.</template>
-      </p>
+      <div class="ip-tip klein">
+        <p v-if="bewerken">{{ tip }}</p>
+        <p v-else>Hier zie je wie wanneer aan welk project werkt; tik op een blok voor meer. Inplannen kan op een groter scherm.</p>
+        <button type="button" class="link" @click="geschiedenis = true">Geschiedenis</button>
+      </div>
 
       <div v-if="!rijen.length" class="leeg-staat">
         Nog niemand om in te plannen.
@@ -455,5 +458,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
       :open="open" :blokken="metVrij" :projecten="perId" :mensen="rijen.map(r => r.naam)" :bewerken="bewerken"
       :bereik="geladen" @klaar="klaar" @sluit="open = null"
     />
+    <InplannenGeschiedenis :open="geschiedenis" @sluit="geschiedenis = false" />
   </main>
 </template>

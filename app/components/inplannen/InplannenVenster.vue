@@ -137,10 +137,10 @@ function bewaar() {
   if (props.open.soort === 'nieuw') vorige.value = { aantal: Number(aantal.value), eenheid: eenheid.value }
   const w = plaats(props.blokken, plaatsing.value, keuze.value ? manier.value : 'invullen', () => crypto.randomUUID())
   const wat = props.open.soort === 'nieuw' ? `${naam.value} ingepland bij ${persoon.value}` : `${naam.value} gewijzigd`
-  emit('klaar', { bewaar: w.bewaar, weg: w.weg }, wat)
+  emit('klaar', { bewaar: w.bewaar, weg: w.weg, hoofd: w.hoofd }, wat)
 }
 function weg() {
-  if (blok.value) emit('klaar', { bewaar: [], weg: [blok.value.id] }, `${naam.value} weggehaald`)
+  if (blok.value) emit('klaar', { bewaar: [], weg: [blok.value.id], hoofd: [blok.value.id] }, `${naam.value} weggehaald`)
 }
 </script>
 

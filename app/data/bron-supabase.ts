@@ -1,7 +1,7 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 import type { Bron, InstellingRij, Luister, NieuwControlepunt, NieuweUitzondering } from './bron'
 import { BronFout } from './bron'
-import type { Account, Actie, Naamkoppeling, Adres, Blok, ProjectDiscipline, Controlepunt, Deellink, Dossierfoto, Feedback, Financien, Leverancier, LogRegel, Opmerking, Project, ProjectLeverancier, Taak, Tekening, Uitzondering } from '~/lib/types'
+import type { Account, Actie, Naamkoppeling, Adres, Blok, ProjectDiscipline, Controlepunt, Deellink, Dossierfoto, Feedback, Financien, Leverancier, LogRegel, Opmerking, PlanLogRegel, Project, ProjectLeverancier, Taak, Tekening, Uitzondering } from '~/lib/types'
 import { fotoPad } from '~/lib/controle'
 import type { ExternAntwoord } from '~/lib/deellink'
 
@@ -261,11 +261,22 @@ export function maakSupabaseBron(sb: SupabaseClient): Bron {
         if (deel.length < 1000) return uit
       }
     },
-    async wijzigPlanning({ bewaar, weg }) {
+    async wijzigPlanning({ bewaar, weg, hoofd }) {
       // In één keer (planning_wijzigen): lukt een deel niet, dan blijft alles zoals het was.
       const velden = bewaar.map(({ id, persoon, project_id, van, van_uur, uren, notitie }) => ({ id, persoon, project_id, van, van_uur, uren, notitie }))
-      const res = await sb.rpc('planning_wijzigen', { bewaar: velden, weg })
+      const res = await sb.rpc('planning_wijzigen', { bewaar: velden, weg, hoofd })
       if (res.error) uitkomst(res, 'de planning opslaan')
+    },
+    async planningGeschiedenis() {
+      // De nieuwste eerst, in stukken van 1000; verder vanaf de laatste id, want er kan intussen iets bijkomen.
+      const uit: PlanLogRegel[] = []
+      for (;;) {
+        let q = sb.from('planning_logboek').select('id, handeling, op, door, blok_id, hoofd, oud, nieuw').order('id', { ascending: false }).limit(1000)
+        if (uit.length) q = q.lt('id', uit.at(-1)!.id)
+        const deel = uitkomst(await q, 'de geschiedenis laden') as PlanLogRegel[]
+        uit.push(...deel)
+        if (deel.length < 1000) return uit
+      }
     },
     async accounts() {
       return uitkomst(await sb.from('profielen').select('id, email, naam, rol').order('naam', { nullsFirst: false }).order('email'), 'de accounts laden') as Account[]

@@ -345,6 +345,22 @@ export interface Blok {
   /** Alleen in de app: een vast vrij dagdeel uit iemands werkweek, geen rij in de database. Telt als afwezig. */
   vrij?: boolean
 }
+/** Een blok zoals het in de geschiedenis staat, met de naam van het project op dat moment. */
+export type PlanFoto = Pick<Blok, 'persoon' | 'project_id' | 'van' | 'van_uur' | 'uren' | 'notitie'> & { project: string | null }
+/** Eén gewijzigd blok in de geschiedenis van Planning (tabel planning_logboek, beslissing 65); de database schrijft ze. */
+export interface PlanLogRegel {
+  id: number
+  /** Wat in één keer gebeurde, heeft hetzelfde nummer. */
+  handeling: number
+  op: string
+  door: string
+  blok_id: string
+  /** Raakte de gebruiker dit blok zelf aan, of schoof het mee? null: onbekend. */
+  hoofd: boolean | null
+  /** Hoe het was (null: nieuw) en hoe het werd (null: weggehaald). */
+  oud: PlanFoto | null
+  nieuw: PlanFoto | null
+}
 /**
  * Hoeveel uur iemand op Planning per week werkt, en welke dagdelen vast vrij zijn: 0 = maandagochtend, 1 =
  * maandagmiddag, … 9 = vrijdagmiddag. Zonder werkweek: 40 uur, niets vrij.

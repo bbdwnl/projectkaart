@@ -1,4 +1,4 @@
-import type { Account, Naamkoppeling, Actie, ActieWijziging, Blok, BlokInvoer, IsoDatum, Feedback, NieuweFeedback, Adres, Discipline, DisciplineWijziging, ProjectDiscipline, Controlepunt, ControlepuntWijziging, Deellink, Dossierfoto, Plek, Tekening, Fase, Financien, Leverancier, LeverancierWijziging, NieuweLeverancier, NieuwProject, ProjectLeverancier, LogRegel, Opmerking, Project, ProjectWijziging, Taak, TaakWijziging, Uitzondering, UitzonderingStatus } from '~/lib/types'
+import type { Account, Naamkoppeling, Actie, ActieWijziging, Blok, BlokInvoer, IsoDatum, Feedback, NieuweFeedback, Adres, Discipline, DisciplineWijziging, ProjectDiscipline, Controlepunt, ControlepuntWijziging, Deellink, Dossierfoto, Plek, Tekening, Fase, Financien, Leverancier, LeverancierWijziging, NieuweLeverancier, NieuwProject, ProjectLeverancier, LogRegel, Opmerking, PlanLogRegel, Project, ProjectWijziging, Taak, TaakWijziging, Uitzondering, UitzonderingStatus } from '~/lib/types'
 import type { ExternAntwoord } from '~/lib/deellink'
 
 /** Waar de gegevens vandaan komen: Supabase (bron-supabase.ts). De schermen praten alleen met deze interface. */
@@ -79,7 +79,9 @@ export interface Bron {
   /** Planning: de blokken die de periode raken (van en tot als datum, tot en met). */
   planning(van: IsoDatum, tot: IsoDatum): Promise<Blok[]>
   /** Planning: blokken opslaan (nieuw of gewijzigd) en weghalen, in één keer. Iedere medewerker mag dat (beslissing 63). */
-  wijzigPlanning(w: { bewaar: BlokInvoer[], weg: string[] }): Promise<void>
+  wijzigPlanning(w: { bewaar: BlokInvoer[], weg: string[], hoofd: string[] }): Promise<void>
+  /** Planning: wie wat wanneer wijzigde, hoogstens twee maanden terug (beslissing 65). */
+  planningGeschiedenis(): Promise<PlanLogRegel[]>
 
   /** Accounts: wie met een eigen BBDW-adres heeft ingelogd, met naam, e-mailadres en rol (beslissing 60). */
   accounts(): Promise<Account[]>

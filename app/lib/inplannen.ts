@@ -24,7 +24,8 @@ export const MAX_UREN = 2000
 export type Manier = 'invullen' | 'tussenvoegen'
 /** Van moment tot moment (het eind telt niet mee). */
 export type Stuk = [number, number]
-export interface Wijziging { bewaar: Blok[], weg: string[] }
+/** hoofd: de blokken die de gebruiker zelf aanraakt; de rest schuift mee. Alleen voor de geschiedenis (beslissing 65). */
+export interface Wijziging { bewaar: Blok[], weg: string[], hoofd: string[] }
 /** Een wijziging die plaats() voorstelt, met wat het venster erover zegt. */
 export interface Voorstel extends Wijziging {
   /** De stukken die het nieuwe (of verplaatste) werk krijgt. */
@@ -127,7 +128,8 @@ export function plaats(alle: Blok[], p: Plaatsing, manier: Manier, maakId: () =>
 
   if (manier === 'invullen' || !botst(alle, p)) {
     const stukken = vulIn(mijn.map(stukVan), p.vanaf, p.uren)
-    return { bewaar: nieuwWerk(stukken), weg: [], stukken, opgeschoven: 0, laatste: stukken.at(-1)![1] }
+    const bewaar = nieuwWerk(stukken)
+    return { bewaar, weg: [], hoofd: bewaar.map(b => b.id), stukken, opgeschoven: 0, laatste: stukken.at(-1)![1] }
   }
 
   const vast: Stuk[] = []
@@ -143,7 +145,8 @@ export function plaats(alle: Blok[], p: Plaatsing, manier: Manier, maakId: () =>
     } else schuif.push({ b, wens: s, uren: b.uren, rest: false })
   }
   const stukken = vulIn(vast, p.vanaf, p.uren)
-  bewaar.push(...nieuwWerk(stukken))
+  const werkNu = nieuwWerk(stukken)
+  bewaar.push(...werkNu)
   vast.push(...stukken)
   let tot = stukken.at(-1)![1]
   let laatste = tot
@@ -161,14 +164,15 @@ export function plaats(alle: Blok[], p: Plaatsing, manier: Manier, maakId: () =>
     tot = laatste = nieuw.at(-1)![1]
     geschoven.add(x.b.id)
   }
-  return { bewaar, weg: [], stukken, opgeschoven: geschoven.size, laatste }
+  return { bewaar, weg: [], hoofd: werkNu.map(b => b.id), stukken, opgeschoven: geschoven.size, laatste }
 }
 
 /** Knipt een blok op een moment in twee; op de rand of erbuiten gebeurt er niets. */
 export function knip(b: Blok, op: number, maakId: () => string): Wijziging {
   const [s, e] = stukVan(b)
-  if (op <= s || op >= e) return { bewaar: [], weg: [] }
-  return { bewaar: [metPlek(b, s, op - s), metPlek({ ...b, id: maakId() }, op, e - op)], weg: [] }
+  if (op <= s || op >= e) return { bewaar: [], weg: [], hoofd: [] }
+  const rest = metPlek({ ...b, id: maakId() }, op, e - op)
+  return { bewaar: [metPlek(b, s, op - s), rest], weg: [], hoofd: [b.id, rest.id] }
 }
 
 /**
@@ -187,10 +191,11 @@ export function omkeren(alle: Blok[], w: Wijziging): Wijziging {
   return {
     bewaar: [...w.bewaar.map(b => oud.get(b.id)), ...w.weg.map(id => oud.get(id))].filter((b): b is Blok => !!b),
     weg: w.bewaar.filter(b => !oud.has(b.id)).map(b => b.id),
+    hoofd: w.hoofd,
   }
 }
 
-export function metWijziging(alle: Blok[], w: Wijziging): Blok[] {
+export function metWijziging(alle: Blok[], w: Pick<Wijziging, 'bewaar' | 'weg'>): Blok[] {
   const anders = new Set([...w.weg, ...w.bewaar.map(b => b.id)])
   return [...alle.filter(b => !anders.has(b.id)), ...w.bewaar]
 }
@@ -200,7 +205,7 @@ export function metWijziging(alle: Blok[], w: Wijziging): Blok[] {
  * kan het niet meer ongedaan, want dat zou zijn werk terugdraaien. Geeft het blok zoals het nu is, 'weg', of null als
  * alles nog is zoals ik het achterliet. Een blok buiten de geladen dagen (bereik) is niet te zien en telt niet.
  */
-export function intussen(nu: Blok[], gedaan: Wijziging, bereik: { van: IsoDatum, tot: IsoDatum }): Blok | 'weg' | null {
+export function intussen(nu: Blok[], gedaan: Pick<Wijziging, 'bewaar' | 'weg'>, bereik: { van: IsoDatum, tot: IsoDatum }): Blok | 'weg' | null {
   const er = new Map(nu.map(b => [b.id, b]))
   for (const b of gedaan.bewaar) {
     const c = er.get(b.id)

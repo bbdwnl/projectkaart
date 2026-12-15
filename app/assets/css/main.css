@@ -840,7 +840,9 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .ip-gereedschap button{display:inline-flex;align-items:center;gap:6px}
 .ip-navigatie{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-left:auto}
 .ip-navigatie .knop{min-width:30px;justify-content:center}
-.ip-tip{margin:8px 0 12px;min-height:20px;color:var(--stil)}
+.ip-tip{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:8px 0 12px;min-height:20px;color:var(--stil)}
+.ip-tip p{margin:0}
+.ip-tip .link{flex:none;font-size:inherit;color:var(--zwart)}
 .ip-zin-kop{max-width:none}
 .ip-rooster{--plan-lbl:210px;--ip-blok:30px}
 .ip-in{min-width:calc(var(--plan-lbl) + var(--ip-dagen) * 46px + 18px)}
@@ -886,6 +888,18 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .ip-spook{position:fixed;z-index:60;pointer-events:none;padding:6px 11px;border-radius:var(--rond);background:var(--verloop-zwart);color:var(--wit);font-size:12.5px;font-weight:700;white-space:nowrap;box-shadow:var(--zacht-hoog)}
 html.ip-sleept,html.ip-sleept *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 .ip-venster{width:min(540px,calc(100vw - 24px))}
+@media (min-width:761px){.datumvenster.ip-geschiedenis{width:min(640px,calc(100vw - 24px))}}
+.ip-geschiedenis .datumvenster-kop .klein{margin:6px 0 0}
+.ip-geschiedenis-filter{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.ip-geschiedenis-filter .veld{flex:1 1 220px;min-width:0}
+.ip-geschiedenis .log small{display:block;color:var(--stil);font-size:13.5px;line-height:19px}
+.ip-geschiedenis .log>li.weg::before{background:var(--baksteen);border-color:var(--baksteen-diep)}
+.ip-geschiedenis .log details{font-size:13.5px;line-height:19px;color:var(--stil)}
+.ip-geschiedenis .log summary{cursor:pointer;width:max-content;max-width:100%}
+.ip-geschiedenis .log ul{margin:4px 0 0;padding:0 0 0 18px;list-style:disc}
+.ip-geschiedenis .log ul li{padding:0;font-size:inherit;line-height:inherit}
+.ip-geschiedenis .log ul li::before{content:none}
+.ip-geschiedenis-meer{justify-self:start}
 .ip-venster-label{display:inline-flex;align-items:center;gap:6px;min-height:16px}
 .ip-venster .datumvenster-veld .veld{height:40px;font-size:15px;font-weight:600}
 .ip-aantal{display:flex;align-items:center;flex-wrap:wrap;gap:8px}

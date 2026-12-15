@@ -143,7 +143,7 @@ describe('wijzigen', () => {
   it('draait een wijziging met stukken en weghalen helemaal terug', () => {
     const alle = [blok('a', MA, 8), blok('b', DI, 8), blok('c', WO, 8, { persoon: 'Nora' })]
     const w = plaats(alle, { persoon: 'Tess', project_id: 'p2', notitie: null, vanaf: MA, uren: 4 }, 'tussenvoegen', maakId)
-    const ook = { bewaar: w.bewaar, weg: ['c'] }
+    const ook = { bewaar: w.bewaar, weg: ['c'], hoofd: w.hoofd }
     const na = metWijziging(alle, ook)
     expect(na.some(b => b.id === 'c')).toBe(false)
     expect(opId(metWijziging(na, omkeren(alle, ook)))).toEqual(opId(alle))

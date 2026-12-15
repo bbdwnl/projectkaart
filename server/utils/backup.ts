@@ -25,6 +25,7 @@ export const TABELLEN: { naam: string, volgorde: string, identity?: string }[] =
   { naam: 'instellingen', volgorde: 'sleutel' },
   { naam: 'feedback', volgorde: 'id' },
   { naam: 'planning', volgorde: 'id' },
+  { naam: 'planning_logboek', volgorde: 'id', identity: 'id' },
   { naam: 'naamkoppelingen', volgorde: 'naam' },
 ]
 
