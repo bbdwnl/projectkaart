@@ -1,67 +1,44 @@
 import type { Account, Naamkoppeling } from './types'
 
-// Accounts (beslissingen 60 en 61): wie met een eigen BBDW-adres heeft ingelogd, en van wie de namen op de lijsten
-// Planning en Projectmanager zijn. Die koppeling kiest het MT onder Instellingen → Accounts; zij geeft de rechten op
-// Planning, precies zoals de database (planning_ik en planning_pm). De naam van het account doet daarvoor niet mee:
-// "N. Starmans" kan de rij "Nuria" hebben.
+// Accounts (beslissingen 60 en 61): wie met een eigen BBDW-adres heeft ingelogd, en van wie de namen op de lijst Planning
+// zijn. Die koppeling kiest het MT onder Instellingen → Accounts; zo herkent de app op Planning je eigen rij. Rechten geeft
+// zij niet: plannen mag iedereen (beslissing 63). De naam van het account doet er niet toe: "N. Starmans" kan de rij
+// "Nuria" hebben.
 
-export type Lijst = 'Planning' | 'Projectmanager'
 export interface Lijsten { planning: readonly string[], pm: readonly string[] }
-export interface Lijstnaam { naam: string, waar: Lijst[] }
 
-/** De namen op de lijsten, elk één keer en zonder spaties eromheen, in de volgorde van de lijsten (eerst Planning). */
-export function lijstnamen(l: Lijsten): Lijstnaam[] {
-  const uit: Lijstnaam[] = []
-  const voeg = (ruw: string, waar: Lijst) => {
-    const naam = ruw.trim()
-    if (!naam) return
-    const er = uit.find(x => x.naam === naam)
-    if (!er) uit.push({ naam, waar: [waar] })
-    else if (!er.waar.includes(waar)) er.waar.push(waar)
-  }
-  for (const n of l.planning) voeg(n, 'Planning')
-  for (const n of l.pm) voeg(n, 'Projectmanager')
-  return uit
+/** De namen op de lijst Planning, elk één keer en zonder spaties eromheen. */
+export const planningnamen = (planning: readonly string[]) => [...new Set(planning.map(n => n.trim()).filter(Boolean))]
+
+/**
+ * De rijen onder Wie is wie op Planning: de namen op de lijst, en daarna de koppelingen aan een naam die op geen lijst
+ * (meer) staat (over), zodat het MT ze kan opruimen. Een naam die alleen op de lijst Projectmanager staat, hoort hier niet:
+ * die koppeling bleef over van voor beslissing 63 en komt van pas als hij ook op Planning komt (naamVoorPlanning).
+ */
+export function koppelrijen(l: Lijsten, koppelingen: readonly Naamkoppeling[]): { naam: string, over: boolean }[] {
+  const namen = planningnamen(l.planning)
+  const op = new Set([...namen, ...l.pm.map(n => n.trim())])
+  return [...namen.map(naam => ({ naam, over: false })), ...koppelingen.filter(k => !op.has(k.naam)).map(k => ({ naam: k.naam, over: true }))]
 }
 
 /**
- * De rijen onder Wie is wie op Planning: de namen op de lijsten, en daarna de koppelingen aan een naam die op geen lijst
- * (meer) staat (waar is dan leeg). Die geven geen rechten, maar komen terug als de naam weer op een lijst komt.
+ * Onder welke naam een account op Planning komt als het MT hem onder Mensen toevoegt: de naam waaraan hij al gekoppeld
+ * is (bijvoorbeeld op de lijst Projectmanager, zodat één koppeling voor allebei geldt), anders de naam van het account
+ * zelf, zodat de namen gelijk zijn. Het MT mag hem daarna nog korter maken.
  */
-export function koppelrijen(l: Lijsten, koppelingen: readonly Naamkoppeling[]): Lijstnaam[] {
-  const namen = lijstnamen(l)
-  const op = new Set(namen.map(n => n.naam))
-  return [...namen, ...koppelingen.filter(k => !op.has(k.naam)).map(k => ({ naam: k.naam, waar: [] }))]
+export function naamVoorPlanning(a: Account, koppelingen: readonly Naamkoppeling[]): string {
+  return koppelingen.find(k => k.profiel_id === a.id)?.naam ?? a.naam?.trim() ?? ''
 }
 
 /** De namen die aan dit account gekoppeld zijn. */
 export const namenVan = (koppelingen: readonly Naamkoppeling[], id: string | null | undefined) =>
   new Set(id ? koppelingen.filter(k => k.profiel_id === id).map(k => k.naam) : [])
 
-export interface OpPlanning {
-  /** De rijen op Planning die aan hem gekoppeld zijn: daar plant hij zelf. */
-  rijen: string[]
-  /** Een naam uit de lijst Projectmanager is aan hem gekoppeld: plant overal, zoals het MT. */
-  projectmanager: boolean
-}
-
-/** Wat de koppelingen dit account op Planning geven. */
-export function opPlanningVan(id: string, koppelingen: readonly Naamkoppeling[], l: Lijsten): OpPlanning {
-  const namen = namenVan(koppelingen, id)
-  return {
-    rijen: [...new Set(l.planning.map(n => n.trim()))].filter(n => namen.has(n)),
-    projectmanager: l.pm.some(n => namen.has(n.trim())),
-  }
-}
-
-/** In woorden: MT, Projectmanager, Eigen rij: Nuria; of Kijkt mee. */
-export function opPlanning(a: Account, k: OpPlanning): string {
-  const delen = [
-    ...(a.rol === 'mt' ? ['MT'] : []),
-    ...(k.projectmanager ? ['Projectmanager'] : []),
-    ...(k.rijen.length ? [`${k.rijen.length > 1 ? 'Eigen rijen' : 'Eigen rij'}: ${k.rijen.join(', ')}`] : []),
-  ]
-  return delen.length ? delen.join(' · ') : 'Kijkt mee'
+/** De rol, en welke rij op Planning van dit account is: "MT", "Medewerker · rij Nuria". */
+export function rolEnRij(a: Account, koppelingen: readonly Naamkoppeling[], planning: readonly string[]): string {
+  const mijn = namenVan(koppelingen, a.id)
+  const rijen = planningnamen(planning).filter(n => mijn.has(n))
+  return [a.rol === 'mt' ? 'MT' : 'Medewerker', ...(rijen.length ? [`rij ${rijen.join(' en ')}`] : [])].join(' · ')
 }
 
 /** Kleine letters zonder accenten: Núria → nuria. */

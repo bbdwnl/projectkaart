@@ -6,8 +6,7 @@ import { begin, beginTekst, BEGINTIJD, botst, dagTekst, duur, einde, MAX_UREN, m
 
 // Het venster van Planning. Nieuw: hoeveel (uren, dagdelen of dagen), wie, wanneer en wat. Een bestaand blok: hetzelfde,
 // met Weghalen en Naar de kaart. Staat er op dat moment al werk dat kan opschuiven, dan kies je hier tussen invullen en
-// tussenvoegen, met eronder wat er dan gebeurt (alleen het MT en de projectmanagers: wie zelf plant, vult alleen de
-// open plekken). Wie niet plant, ziet alleen de gegevens.
+// tussenvoegen, met eronder wat er dan gebeurt. Op de telefoon zie je alleen de gegevens.
 export type Open =
   | { soort: 'nieuw', project_id: string | null, persoon: string, start: number }
   | { soort: 'blok', blok: Blok, persoon?: string, start?: number }
@@ -18,8 +17,6 @@ const props = defineProps<{
   projecten: Map<string, Project>
   mensen: string[]
   bewerken: boolean
-  /** Het MT of een projectmanager plant: dan kan die ook tussenvoegen (anderen schuiven op). */
-  overal: boolean
   /** De dagen waarvan de pagina de blokken heeft: alleen daarbinnen ziet het venster wat er al staat. */
   bereik: { van: IsoDatum, tot: IsoDatum }
 }>()
@@ -108,9 +105,8 @@ let teller = 0
 const proefId = () => `proef-${++teller}`
 const invullen = computed(() => (geldig.value ? plaats(props.blokken, plaatsing.value, 'invullen', proefId) : null))
 const tussen = computed(() => (geldig.value && bezet.value ? plaats(props.blokken, plaatsing.value, 'tussenvoegen', proefId) : null))
-/** Alleen een keuze als tussenvoegen echt iets opschuift (afwezigheid en vrije tijd schuiven nooit), en alleen voor het MT en de projectmanagers. */
-const keuze = computed(() => props.overal && (tussen.value?.opgeschoven ?? 0) > 0)
-const bezetTekst = computed(() => ((tussen.value?.opgeschoven ?? 0) > 0 ? 'Daar staat al werk: het komt in de eerste vrije uren. ' : `${persoon.value} is dan afwezig of vrij. `))
+/** Alleen een keuze als tussenvoegen echt iets opschuift (afwezigheid en vrije tijd schuiven nooit). */
+const keuze = computed(() => (tussen.value?.opgeschoven ?? 0) > 0)
 const ongewijzigd = computed(() => !!blok.value && blok.value.persoon === persoon.value && begin(blok.value) === vanaf.value
   && blok.value.uren === uren.value && (blok.value.notitie ?? '') === notitie.value.trim())
 
@@ -225,7 +221,8 @@ function weg() {
             <span><b>Tussenvoegen</b>: het begint precies daar, en wat in de weg staat schuift op.<small>{{ zinTussen }}</small></span>
           </label>
         </fieldset>
-        <p v-else-if="geldig" class="ip-zin"><template v-if="bezet">{{ bezetTekst }}</template>{{ duur(uren) }}: {{ zinInvullen }}</p>
+        <p v-else-if="geldig" class="ip-zin"><template v-if="bezet">{{ persoon }} is dan afwezig of vrij. </template>{{ duur(uren) }}: {{ zinInvullen }}</p>
+        <p v-if="blok?.gewijzigd_door" class="ip-zin">Het laatst gewijzigd door {{ blok.gewijzigd_door }}.</p>
 
         <div class="datumvenster-knoppen">
           <button type="submit" class="knop zwart" :disabled="!geldig">{{ open.soort === 'nieuw' ? 'Inplannen' : 'Opslaan' }}</button>
@@ -242,7 +239,7 @@ function weg() {
           <dt>Hoeveel</dt><dd>{{ duur(blok.uren) }}</dd>
           <template v-if="blok.notitie"><dt>{{ projectId ? 'Wat' : 'Waarom' }}</dt><dd>{{ blok.notitie }}</dd></template>
           <template v-if="project"><dt>Oppervlakte</dt><dd>{{ oppervlakte ?? 'Niet ingevuld' }}</dd></template>
-          <template v-if="blok.gewijzigd_door"><dt>Ingepland door</dt><dd>{{ blok.gewijzigd_door }}</dd></template>
+          <template v-if="blok.gewijzigd_door"><dt>Laatst gewijzigd door</dt><dd>{{ blok.gewijzigd_door }}</dd></template>
         </dl>
         <div class="datumvenster-knoppen">
           <NuxtLink v-if="project" class="knop zwart" :to="`/projecten/${project.slug}`">Naar de kaart</NuxtLink>

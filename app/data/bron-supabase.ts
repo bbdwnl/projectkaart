@@ -267,9 +267,6 @@ export function maakSupabaseBron(sb: SupabaseClient): Bron {
       const res = await sb.rpc('planning_wijzigen', { bewaar: velden, weg })
       if (res.error) uitkomst(res, 'de planning opslaan')
     },
-    async plantOveral() {
-      return uitkomst(await sb.rpc('plant_overal'), 'nagaan wie er plant') === true
-    },
     async accounts() {
       return uitkomst(await sb.from('profielen').select('id, email, naam, rol').order('naam', { nullsFirst: false }).order('email'), 'de accounts laden') as Account[]
     },

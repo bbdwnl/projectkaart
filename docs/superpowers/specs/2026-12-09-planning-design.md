@@ -183,3 +183,13 @@ met voorstellen op voornaam, e-mailadres of voorletter. Alleen die koppeling gee
 `planning_pm()` kijken naar de tabel `naamkoppelingen`, de app markeert je rij met dezelfde koppelingen, en
 `isProjectmanager` is weg. De naam op Planning blijft de naam uit de lijst. Wat op voornaam gekoppeld was, nam de
 migratie `20261214150000_naamkoppelingen.sql` over.
+
+## Aanvulling 15-12-2026: iedereen plant (beslissing 63)
+
+De gebruiker wil dat ook de tekenaars alles op Planning kunnen, vooral zelf weghalen wat af is: *planning mag iedereen*.
+Daarmee vervallen de regels hierboven over de eigen rij, de projectmanagers en wat van het MT vast staat.
+
+- Iedere medewerker (`is_medewerker()`) plant, wijzigt en haalt weg, in elke rij, ook tussenvoegen en Afwezig.
+- Mijn keuze: Ongedaan maken weigert als een ander het blok intussen wijzigde of weghaalde. Met iedereen aan het plannen
+  zou het anders ongemerkt andermans werk terugdraaien.
+- De koppelingen geven geen rechten meer, alleen nog JIJ bij de eigen rij.

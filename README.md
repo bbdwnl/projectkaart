@@ -159,12 +159,12 @@ die een collega al heeft; daarna verbetert alleen het MT hem, en niet de eigen n
 10. **Werkweek, maand en zelf plannen (beslissing 57).** Eerst de migratie `20261211120000_planning_zelf.sql`
     (`supabase db push`), dan de app deployen. Daarna zet iemand van het MT onder Instellingen → Mensen → Planning per
     persoon de uren per week (standaard 40) en eventueel vaste vrije dagdelen. Wie op Planning staat, plant daarna zelf
-    bij zichzelf in de open plekken (sinds stap 13: als het MT die naam aan zijn account koppelde).
+    bij zichzelf in de open plekken (sinds stap 14 plant iedereen overal).
 
 11. **Projectmanagers plannen zoals het MT (beslissing 59).** Eerst de migratie
     `20261213120000_planning_projectmanagers.sql` (`supabase db push`), dan de app deployen. Wie onder Instellingen →
-    Mensen bij **Projectmanager** staat, plant daarna in elke rij (sinds stap 13: als het MT die naam aan zijn
-    account koppelde). Die lijst geeft nu rechten: zet er alleen mensen op die nu projectmanager zijn.
+    Mensen bij **Projectmanager** staat, plant daarna in elke rij (sinds stap 14 plant iedereen overal en geeft die
+    lijst geen rechten meer).
 
 12. **Accounts (beslissing 60).** Eerst de migratie `20261214120000_accounts.sql` (`supabase db push`), dan de app
     deployen. Onder Instellingen → Accounts ziet het MT wie er heeft ingelogd, met naam en e-mailadres, en verbetert
@@ -175,7 +175,13 @@ die een collega al heeft; daarna verbetert alleen het MT hem, en niet de eigen n
     Planning, niet meer de voornaam (stappen 10 en 11); wat op dat moment op voornaam gekoppeld was, neemt de migratie
     over. De oude app markeert tot de deploy nog op voornaam, dus houd die tijd kort. Daarna kijkt het MT onder
     Instellingen → Accounts, bij *Wie is wie op Planning*, de overgenomen koppelingen na (ze zijn gemarkeerd) en
-    koppelt het de overige namen van de lijsten Planning en Projectmanager (voorstellen nakijken en overnemen).
+    koppelt het de overige namen van de lijst Planning (voorstellen nakijken en overnemen). Sinds stap 14 geven de
+    koppelingen geen rechten meer: ze zetten alleen JIJ bij de eigen rij. Nieuwe mensen op Planning voegt het MT onder
+    Mensen → Planning toe door hun account te kiezen (beslissing 62).
+
+14. **Iedereen plant (beslissing 63).** Eerst de migratie `20261215120000_planning_iedereen.sql` (`supabase db push`),
+    dan de app deployen. Vanaf de migratie plant iedere medewerker in elke rij en haalt elk blok weg, ook wat het MT
+    plande; de app die dan nog live staat, werkt daar al goed mee.
 
 ## Opbouw
 

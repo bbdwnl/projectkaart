@@ -1,47 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import { koppelrijen, lijstnamen, namenVan, opPlanning, opPlanningVan, voorstellen } from '~/lib/accounts'
+import { koppelrijen, naamVoorPlanning, namenVan, planningnamen, rolEnRij, voorstellen } from '~/lib/accounts'
 import type { Account, Naamkoppeling } from '~/lib/types'
 
 const acc = (id: string, naam: string | null, rol: Account['rol'] = 'medewerker', email = `${id}@bbdw.nl`): Account => ({ id, email, naam, rol })
 const LIJSTEN = { planning: ['Nuria', 'Tess', ' Lotte '], pm: ['Benno', 'Dimitry', 'Nuria'] }
 const koppel = (naam: string, profiel_id: string): Naamkoppeling => ({ naam, profiel_id })
 
-describe('accounts: de namen op de lijsten (beslissing 61)', () => {
-  it('noemt elke naam één keer, met de lijsten waar hij op staat', () => {
-    expect(lijstnamen(LIJSTEN)).toEqual([
-      { naam: 'Nuria', waar: ['Planning', 'Projectmanager'] },
-      { naam: 'Tess', waar: ['Planning'] },
-      { naam: 'Lotte', waar: ['Planning'] },
-      { naam: 'Benno', waar: ['Projectmanager'] },
-      { naam: 'Dimitry', waar: ['Projectmanager'] },
+describe('accounts: wie is wie op Planning (beslissing 61)', () => {
+  it('noemt elke naam op de lijst Planning één keer, zonder lege namen', () => {
+    expect(planningnamen([...LIJSTEN.planning, 'Tess', ' ', ''])).toEqual(['Nuria', 'Tess', 'Lotte'])
+  })
+
+  it('zet koppelingen aan een naam die op geen lijst meer staat eronder; een projectmanager hoort er niet bij', () => {
+    const k = [koppel('Nuria', 'ns'), koppel('Nuria oud', 'ns'), koppel('Dimitry', 'dim')]
+    expect(koppelrijen({ planning: ['Nuria', 'Tess'], pm: ['Dimitry'] }, k)).toEqual([
+      { naam: 'Nuria', over: false }, { naam: 'Tess', over: false }, { naam: 'Nuria oud', over: true },
     ])
-    expect(lijstnamen({ planning: [' ', ''], pm: [] })).toEqual([])
   })
 
-  it('zet koppelingen aan een naam die op geen lijst meer staat eronder, zodat het MT ze ziet', () => {
-    const rijen = koppelrijen({ planning: ['Nuria'], pm: [] }, [koppel('Nuria', 'ns'), koppel('Nuria oud', 'ns'), koppel('Tess', 'tess')])
-    expect(rijen).toEqual([{ naam: 'Nuria', waar: ['Planning'] }, { naam: 'Nuria oud', waar: [] }, { naam: 'Tess', waar: [] }])
-  })
-})
-
-describe('accounts: wat een koppeling op Planning geeft, zoals de database', () => {
-  const k = [koppel('Nuria', 'ns'), koppel('Tess', 'tess'), koppel('Lotte', 'tess'), koppel('Dimitry', 'dim'), koppel('Weg', 'hugo')]
-
-  it('volgt alleen de koppeling, niet de naam van het account', () => {
-    expect(opPlanningVan('ns', k, LIJSTEN)).toEqual({ rijen: ['Nuria'], projectmanager: true })
-    expect(opPlanningVan('tess', k, LIJSTEN)).toEqual({ rijen: ['Tess', 'Lotte'], projectmanager: false })
-    expect(opPlanningVan('dim', k, LIJSTEN)).toEqual({ rijen: [], projectmanager: true })
-    // Gekoppeld aan een naam die op geen lijst (meer) staat: niets.
-    expect(opPlanningVan('hugo', k, LIJSTEN)).toEqual({ rijen: [], projectmanager: false })
+  it('zegt welke rij van een account is: volgt de koppeling, niet de naam van het account', () => {
+    const k = [koppel('Nuria', 'ns'), koppel('Tess', 'tess'), koppel('Lotte', 'tess'), koppel('Dimitry', 'dim'), koppel('Weg', 'hugo')]
     expect([...namenVan(k, 'tess')]).toEqual(['Tess', 'Lotte'])
     expect(namenVan(k, undefined).size).toBe(0)
-  })
-
-  it('zegt in woorden wat iemand op Planning mag', () => {
-    expect(opPlanning(acc('benno', 'Benno van Bergen', 'mt'), { rijen: [], projectmanager: true })).toBe('MT · Projectmanager')
-    expect(opPlanning(acc('ns', 'N. Starmans'), opPlanningVan('ns', k, LIJSTEN))).toBe('Projectmanager · Eigen rij: Nuria')
-    expect(opPlanning(acc('tess', 'Tess'), opPlanningVan('tess', k, LIJSTEN))).toBe('Eigen rijen: Tess, Lotte')
-    expect(opPlanning(acc('hugo', 'Hugo'), opPlanningVan('hugo', k, LIJSTEN))).toBe('Kijkt mee')
+    const tekst = (a: Account) => rolEnRij(a, k, LIJSTEN.planning)
+    expect(tekst(acc('ns', 'N. Starmans'))).toBe('Medewerker · rij Nuria')
+    expect(tekst(acc('tess', 'Tess', 'mt'))).toBe('MT · rij Tess en Lotte')
+    // Alleen projectmanager, of gekoppeld aan een naam die op geen lijst meer staat: geen rij.
+    expect(tekst(acc('dim', 'Dimitry'))).toBe('Medewerker')
+    expect(tekst(acc('hugo', 'Hugo'))).toBe('Medewerker')
   })
 })
 
@@ -80,5 +66,13 @@ describe('accounts: voorstellen om te koppelen', () => {
     // Een andere voornaam voluit: niets, ook niet op de voorletter van het e-mailadres (het MT kiest zelf).
     expect(voorstellen(['Dimitry'], [acc('d', 'Dimitri Jansen', 'medewerker', 'd.jansen@bbdw.nl')], []).size).toBe(0)
     expect(voorstellen(['Dimitry'], [acc('d', 'Daan', 'medewerker', 'd.jansen@bbdw.nl')], []).size).toBe(0)
+  })
+})
+
+describe('accounts: toevoegen onder Mensen → Planning', () => {
+  it('neemt de naam van het account, of de naam waaraan hij al gekoppeld is', () => {
+    expect(naamVoorPlanning(acc('ns', ' N. Starmans '), [])).toBe('N. Starmans')
+    expect(naamVoorPlanning(acc('dim', 'D. Jansen'), [koppel('Dimitry', 'dim')])).toBe('Dimitry')
+    expect(naamVoorPlanning(acc('nieuw', null), [])).toBe('')
   })
 })

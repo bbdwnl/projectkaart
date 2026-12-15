@@ -1,22 +1,21 @@
 <script setup lang="ts">
 import type { Blok, Naamkoppeling, Project } from '~/lib/types'
-import { MENSEN, PLANMENSEN, WERKWEKEN } from '~/lib/fasen'
+import { PLANMENSEN, WERKWEKEN } from '~/lib/fasen'
 import { naarDatum, naarIso, plusDagen, vandaag } from '~/lib/datum'
 import { namenVan } from '~/lib/accounts'
-import { begin, beginTekst, bezetting, botst, dagTekst, duur, einde, knip, maandagVan, maandTekst, maandVan, metPlek, metWijziging, moment, omkeren, plaats, ruimte, UREN_PER_DAG, UREN_PER_DAGDEEL, vrijeBlokken, vrijeTijd, werkdag, werkdagNr, werkweekVan, type Stuk, type Wijziging } from '~/lib/inplannen'
+import { begin, beginTekst, bezetting, botst, dagTekst, duur, einde, intussen, knip, maandagVan, maandTekst, maandVan, metPlek, metWijziging, moment, omkeren, plaats, ruimte, UREN_PER_DAG, UREN_PER_DAGDEEL, vrijeBlokken, vrijeTijd, werkdag, werkdagNr, werkweekVan, type Stuk, type Wijziging } from '~/lib/inplannen'
 import type { Gereedschap, Rij, Voorbeeld } from '~/components/inplannen/InplannenRooster.vue'
 import type { Open } from '~/components/inplannen/InplannenVenster.vue'
 
-// Planning (beslissing 56): wie van de tekenaars en interieur wanneer aan welk project werkt. Het MT sleept een project
+// Planning (beslissing 56): wie van de tekenaars en interieur wanneer aan welk project werkt. Je sleept een project
 // naar iemand en kiest in het venster hoeveel; in het rooster versleep, rek, knip en haal je blokken weg. Elke
 // wijziging staat meteen op het scherm, gaat dan naar de database, en is terug te draaien (Ongedaan maken, ⌘Z).
-// Iedereen kijkt mee; wat een ander wijzigt, verschijnt vanzelf.
+// Wat een ander wijzigt, verschijnt vanzelf.
 //
 // Beslissing 57: iedereen heeft een werkweek (uren, vaste vrije dagdelen; onder Instellingen) en de planning gaat om
-// de vrije dagdelen heen zoals om afwezig. Wie zelf in de planning staat, zet bij zichzelf projecten in de open
-// plekken en wijzigt alleen wat hij zelf plande; wat het MT plande, blijft van het MT. Naast weken ook een maand.
+// de vrije dagdelen heen zoals om afwezig. Naast weken ook een maand.
 //
-// Beslissing 59: de projectmanagers (de lijst PM onder Instellingen → Mensen) plannen precies zoals het MT.
+// Beslissing 63: iedereen plant, in elke rij, en wijzigt of haalt elk blok weg, ook wat het MT plande.
 useHead({ title: 'Planning · Projectkaart' })
 const bron = useBron()
 const { gebruiker } = useGebruiker()
@@ -29,8 +28,6 @@ const stand = ref<'laden' | 'klaar' | 'fout'>('laden')
 const fout = ref('')
 const projecten = ref<Project[]>([])
 const blokken = ref<Blok[]>([])
-/** Wat de database zegt over plant_overal(), bij elke keer laden; null als dat niet lukte. */
-const overalVolgensDb = ref<boolean | null>(null)
 /** Van wie de namen op de lijsten zijn (het MT koppelt ze onder Instellingen → Accounts, beslissing 61). */
 const koppelingen = ref<Naamkoppeling[]>([])
 const perId = computed(() => new Map(projecten.value.map(p => [p.id, p])))
@@ -81,12 +78,10 @@ async function laad(stil = false, meld = false) {
   if (!stil) stand.value = 'laden'
   const start = performance.now()
   try {
-    const [p, opgehaald, o, k] = await Promise.all([
-      bron.projecten(), bron.planning(geladen.value.van, geladen.value.tot), bron.plantOveral().catch(() => null),
-      bron.naamkoppelingen().catch(() => null),
+    const [p, opgehaald, k] = await Promise.all([
+      bron.projecten(), bron.planning(geladen.value.van, geladen.value.tot), bron.naamkoppelingen().catch(() => null),
     ])
     if (nr !== laadNr) return
-    overalVolgensDb.value = o
     if (k) koppelingen.value = k
     let b = opgehaald
     for (const o of onderweg) if (o.klaar === null || o.klaar > start) b = metWijziging(b, o.w)
@@ -116,14 +111,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => schermbreedte?.removeEventListener('change', opBreedte))
 const isMt = computed(() => !!gebruiker.value?.isMt)
-/** De namen op de lijsten die aan mij gekoppeld zijn: mijn rij op Planning, en of ik projectmanager ben. */
+/** De namen die aan mij gekoppeld zijn: zo is mijn eigen rij te herkennen. */
 const mijnNamen = computed(() => namenVan(koppelingen.value, gebruiker.value?.id))
-/**
- * Plant overal, zoals het MT: het MT en de projectmanagers (beslissing 59). De database beslist (plant_overal()); zonder
- * antwoord de schatting van de app, met dezelfde koppelingen.
- */
-const overal = computed(() => overalVolgensDb.value ?? (isMt.value || MENSEN.pm.some(n => mijnNamen.value.has(n.trim()))))
-const ikBen = (naam: string) => mijnNamen.value.has(naam.trim())
 const rijen = computed<Rij[]>(() => {
   const namen = [...PLANMENSEN]
   for (const b of blokken.value) {
@@ -131,17 +120,11 @@ const rijen = computed<Rij[]>(() => {
   }
   return namen.map((n) => {
     const oud = !PLANMENSEN.includes(n)
-    // Alleen een naam op de lijst is van iemand, zoals planning_ik() in de database.
-    return { naam: n, oud, ik: !oud && ikBen(n) }
+    return { naam: n, oud, ik: !oud && mijnNamen.value.has(n.trim()) }
   })
 })
-/** Mijn rij, als ik zelf in de planning sta: daar plan ik zelf (beslissing 57). */
-const ikNaam = computed(() => rijen.value.find(r => r.ik && !r.oud)?.naam ?? null)
-/** Plannen kunnen het MT en de projectmanagers overal, en wie in de planning staat bij zichzelf; op een breed scherm. */
-const bewerken = computed(() => breed.value && (overal.value || !!ikNaam.value))
-const magBij = (persoon: string) => overal.value || persoon === ikNaam.value
-/** Een blok wijzigen: het MT en de projectmanagers alles, ik alleen wat ik zelf plande en zij niet meer aanraakten. */
-const mag = (b: Pick<Blok, 'persoon' | 'van_mt' | 'vrij'>) => !b.vrij && (overal.value || (b.persoon === ikNaam.value && !b.van_mt))
+/** Iedereen plant (beslissing 63), op een breed scherm; op de telefoon kijk je. */
+const bewerken = breed
 
 // ---------- de werkweken: uren en vaste vrije dagdelen ----------
 const werkweek = (naam: string) => werkweekVan(WERKWEKEN, naam)
@@ -166,8 +149,8 @@ const zin = computed(() => {
 })
 
 // ---------- wijzigen en ongedaan maken ----------
-/** Een stap om terug te draaien: de omkering van wat er gebeurde. */
-interface Stap { w: Wijziging, wat: string }
+/** Een stap om terug te draaien: wat er gebeurde (gedaan) en de omkering daarvan (w). */
+interface Stap { w: Wijziging, gedaan: Wijziging, wat: string }
 const terug = ref<Stap[]>([])
 /** Opslaan gebeurt één voor één, in de volgorde waarin je het deed. */
 let wachtrij: Promise<unknown> = Promise.resolve()
@@ -178,7 +161,7 @@ let wachtrij: Promise<unknown> = Promise.resolve()
  */
 function voerUit(w: Wijziging, wat: string, ongedaan?: Stap) {
   if (!w.bewaar.length && !w.weg.length) return
-  const stap: Stap = { w: omkeren(blokken.value, w), wat }
+  const stap: Stap = { w: omkeren(blokken.value, w), gedaan: w, wat }
   blokken.value = metWijziging(blokken.value, w)
   if (ongedaan) toon(`Ongedaan gemaakt: ${wat}`)
   else {
@@ -204,10 +187,11 @@ function maakOngedaan() {
   const laatste = terug.value.at(-1)
   if (!laatste) return
   terug.value = terug.value.slice(0, -1)
-  // Heeft het MT of een projectmanager intussen iets van deze stap gewijzigd, dan is hij niet meer van mij om terug te draaien.
-  const nu = new Map(blokken.value.map(b => [b.id, b]))
-  if ([...laatste.w.weg, ...laatste.w.bewaar.map(b => b.id)].some(id => nu.has(id) && !mag(nu.get(id)!))) {
-    return toon('Dat kan niet meer ongedaan: het MT of een projectmanager heeft het intussen gewijzigd.')
+  const anders = intussen(blokken.value, laatste.gedaan, geladen.value)
+  if (anders) {
+    return toon(anders === 'weg'
+      ? `Dat kan niet meer ongedaan (${laatste.wat}): het is intussen weggehaald.`
+      : `Dat kan niet meer ongedaan (${laatste.wat}): ${anders.gewijzigd_door ?? 'een ander'} heeft het intussen gewijzigd.`)
   }
   voerUit(laatste.w, laatste.wat, laatste)
 }
@@ -221,13 +205,8 @@ const GEREEDSCHAP: { id: Gereedschap, naam: string, tip: string }[] = [
   { id: 'weghalen', naam: 'Weghalen', tip: 'Klik op een blok om het weg te halen.' },
 ]
 const tip = computed(() => {
-  if (gekozen.value) return `Tik op een plek in ${overal.value ? 'een rij' : 'je eigen rij'} om ${gekozen.value === 'afwezig' ? 'afwezig' : perId.value.get(gekozen.value)?.naam} in te plannen.`
-  if (overal.value) return GEREEDSCHAP.find(g => g.id === gereedschap.value)!.tip
-  return {
-    verplaatsen: 'Sleep een project naar je eigen rij: het komt in de open plekken. Je eigen blokken versleep je; wat het MT of een projectmanager plande, blijft staan.',
-    knippen: 'Klik op een eigen blok waar het in tweeën moet.',
-    weghalen: 'Klik op een eigen blok om het weg te halen.',
-  }[gereedschap.value]
+  if (gekozen.value) return `Tik op een plek in een rij om ${gekozen.value === 'afwezig' ? 'afwezig' : perId.value.get(gekozen.value)?.naam} in te plannen.`
+  return GEREEDSCHAP.find(g => g.id === gereedschap.value)!.tip
 })
 
 // ---------- slepen ----------
@@ -301,7 +280,7 @@ function beweeg(e: PointerEvent) {
     return
   }
   const p = rooster.value?.plekBij(e.clientX, e.clientY)
-  doel.value = p && magBij(p.persoon) ? { persoon: p.persoon, start: s.soort === 'nieuw' ? Math.floor(p.m / UREN_PER_DAGDEEL) * UREN_PER_DAGDEEL : Math.floor(p.m) - s.greep } : null
+  doel.value = p ? { persoon: p.persoon, start: s.soort === 'nieuw' ? Math.floor(p.m / UREN_PER_DAGDEEL) * UREN_PER_DAGDEEL : Math.floor(p.m) - s.greep } : null
 }
 function stop() {
   window.removeEventListener('pointermove', beweeg)
@@ -358,7 +337,6 @@ const spook = computed(() => {
 /** Een project is gekozen: het venster om het hier in te plannen (vanaf het begin van het dagdeel). */
 function planHier(persoon: string, m: number) {
   if (!gekozen.value) return
-  if (!magBij(persoon)) return toon('Je plant alleen in je eigen rij.')
   open.value = { soort: 'nieuw', project_id: gekozen.value === 'afwezig' ? null : gekozen.value, persoon, start: Math.floor(m / UREN_PER_DAGDEEL) * UREN_PER_DAGDEEL }
 }
 /** Tikken op een blok zonder te slepen: met een gekozen project plan je daar in, anders opent het blok. */
@@ -372,7 +350,6 @@ function klikBlok(b: Blok, m: number) {
     return
   }
   if (gekozen.value) planHier(b.persoon, m)
-  else if (!mag(b)) open.value = { soort: 'blok', blok: b }
   else if (gereedschap.value === 'knippen') {
     if (b.uren < 2) return toon('Een blok van één uur kun je niet knippen.')
     // Op het hele uur het dichtst bij, en nooit op de rand (zoals de lijn die met de muis meegaat).
@@ -389,8 +366,6 @@ function klikLeeg(persoon: string, m: number) {
 
 // ---------- het venster ----------
 const open = ref<Open | null>(null)
-/** Het venster laat wijzigen bij iets nieuws, of bij een blok dat ik mag wijzigen; anders alleen de gegevens. */
-const vensterBewerken = computed(() => bewerken.value && (open.value?.soort === 'nieuw' || (!!open.value && mag(open.value.blok))))
 function klaar(w: Wijziging, wat: string) {
   open.value = null
   gekozen.value = null
@@ -425,7 +400,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
     <div v-else class="ip-werk" :class="bewerken ? `ip-${plek}` : ''">
       <InplannenProjecten
         v-if="bewerken" v-show="plek !== 'uit'" :projecten="projecten" :blokken="blokken" :van="van" :tot="tot" :gekozen="gekozen"
-        :staand="plek === 'rechts'" :afwezig="overal" @pak="pakProject" @kies="kies"
+        :staand="plek === 'rechts'" @pak="pakProject" @kies="kies"
       />
 
       <div class="ip-balk">
@@ -460,8 +435,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
       </div>
       <p class="ip-tip klein">
         <template v-if="bewerken">{{ tip }}</template>
-        <template v-else-if="overal || ikNaam">Inplannen kan op een groter scherm.</template>
-        <template v-else>Het MT en de projectmanagers plannen. Hier zie je wie wanneer aan welk project werkt; klik op een blok voor meer.</template>
+        <template v-else>Hier zie je wie wanneer aan welk project werkt; tik op een blok voor meer. Inplannen kan op een groter scherm.</template>
       </p>
 
       <div v-if="!rijen.length" class="leeg-staat">
@@ -472,14 +446,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', toets))
       <InplannenRooster
         v-else ref="rooster" :rijen="rijen" :blokken="blokken" :projecten="perId" :eerste="eerste" :dagen="dagen" :vandaag="nu"
         :gereedschap="gereedschap" :bewerken="bewerken" :voorbeeld="voorbeeld" :gesleept="actief && sleep && sleep.soort !== 'nieuw' ? sleep.blok.id : null"
-        :kiezen="bewerken && !!gekozen" :mag="mag" :werkweken="werkwekenPer" @pak="pakBlok" @klik="klikBlok" @leeg="klikLeeg"
+        :kiezen="bewerken && !!gekozen" :werkweken="werkwekenPer" @pak="pakBlok" @klik="klikBlok" @leeg="klikLeeg"
       />
     </div>
 
     <div v-if="spook" class="ip-spook" :style="{ left: `${muis.x + 14}px`, top: `${muis.y + 14}px` }" aria-hidden="true">{{ spook }}</div>
     <InplannenVenster
-      :open="open" :blokken="metVrij" :projecten="perId" :mensen="overal ? rijen.map(r => r.naam) : ikNaam ? [ikNaam] : []" :bewerken="vensterBewerken"
-      :overal="overal" :bereik="geladen" @klaar="klaar" @sluit="open = null"
+      :open="open" :blokken="metVrij" :projecten="perId" :mensen="rijen.map(r => r.naam)" :bewerken="bewerken"
+      :bereik="geladen" @klaar="klaar" @sluit="open = null"
     />
   </main>
 </template>

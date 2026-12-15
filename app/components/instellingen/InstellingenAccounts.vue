@@ -1,50 +1,29 @@
 <script setup lang="ts">
-import type { Account, Naamkoppeling } from '~/lib/types'
+import type { Account } from '~/lib/types'
 import { MENSEN, PLANMENSEN } from '~/lib/fasen'
-import { koppelrijen, lijstnamen, opPlanning, opPlanningVan, voorstellen } from '~/lib/accounts'
+import { koppelrijen, planningnamen, rolEnRij, voorstellen } from '~/lib/accounts'
 
 // Accounts (beslissingen 60 en 61): wie met een eigen BBDW-adres heeft ingelogd, met de naam die hij de eerste keer
-// opgaf. Bovenaan koppelt het MT elke naam op de lijsten Planning en Projectmanager (onder Mensen) aan het account van
-// die persoon: die koppeling geeft de rechten op Planning, de naam van het account niet. Onderaan verbetert het MT een
+// opgaf. Bovenaan koppelt het MT elke naam op de lijst Planning (onder Mensen) aan het account van die persoon, zodat die
+// zijn eigen rij herkent; plannen mag iedereen (beslissing 63). Onderaan verbetert het MT een
 // typefout in de naam van een ander; het e-mailadres is het inlogadres en staat vast. Alleen het MT ziet dit tabblad.
 // Niet te wijzigen (de database bewaakt het): je eigen naam (die verbetert een ander van het MT), en een account zonder
 // naam (die kiest de persoon zelf bij de eerste inlog).
 const bron = useBron()
 const { toon } = useToast()
 const { gebruiker } = useGebruiker()
-const stand = ref<'laden' | 'klaar' | 'fout'>('laden')
-const fout = ref('')
-const lijst = ref<Account[]>([])
-const koppelingen = ref<Naamkoppeling[]>([])
-
-const opNaam = (ls: Account[]) => [...ls].sort((a, b) => (!a.naam || !b.naam
-  ? Number(!a.naam) - Number(!b.naam) || a.email.localeCompare(b.email)
-  : a.naam.localeCompare(b.naam, 'nl')))
-
-async function laad() {
-  stand.value = 'laden'
-  try {
-    const [a, k] = await Promise.all([bron.accounts(), bron.naamkoppelingen()])
-    lijst.value = opNaam(a)
-    koppelingen.value = k
-    stand.value = 'klaar'
-  } catch (e) {
-    fout.value = foutTekst(e)
-    stand.value = 'fout'
-  }
-}
+// Gedeeld met het tabblad Mensen (useKoppelingen): wat hier gekoppeld wordt, ziet Mensen meteen.
+const { accounts: lijst, koppelingen, stand, fout, laad, koppel: bewaar, vervang } = useKoppelingen()
 onMounted(laad)
 
 // ---------- wie is wie op Planning ----------
-const lijsten = computed(() => ({ planning: PLANMENSEN, pm: MENSEN.pm }))
-const namen = computed(() => lijstnamen(lijsten.value))
-/** De namen op de lijsten, en daaronder wat nog gekoppeld is aan een naam die van de lijsten is gehaald. */
-const rijen = computed(() => koppelrijen(lijsten.value, koppelingen.value))
+/** De namen op de lijst Planning, en daaronder wat nog gekoppeld is aan een naam die op geen lijst meer staat. */
+const rijen = computed(() => koppelrijen({ planning: PLANMENSEN, pm: MENSEN.pm }, koppelingen.value))
 const vanNaam = computed(() => new Map(koppelingen.value.map(k => [k.naam, k.profiel_id])))
 /** Bij de uitrol overgenomen op voornaam (de database vulde 'systeem' in): het MT kijkt die na. */
 const overgenomen = (naam: string) => koppelingen.value.some(k => k.naam === naam && k.gewijzigd_door === 'systeem')
 const perId = computed(() => new Map(lijst.value.map(a => [a.id, a])))
-const voorstel = computed(() => voorstellen(namen.value.map(n => n.naam), lijst.value, koppelingen.value))
+const voorstel = computed(() => voorstellen(planningnamen(PLANMENSEN), lijst.value, koppelingen.value))
 const wie = (a: Account) => a.naam ?? a.email
 /** De naam die nu wordt opgeslagen: die keuzelijst wacht even. */
 const bezig = ref<string | null>(null)
@@ -52,8 +31,7 @@ const bezig = ref<string | null>(null)
 async function koppel(naam: string, id: string | null) {
   bezig.value = naam
   try {
-    await bron.koppelNaam(naam, id)
-    koppelingen.value = [...koppelingen.value.filter(k => k.naam !== naam), ...(id ? [{ naam, profiel_id: id, gewijzigd_door: gebruiker.value?.naam }] : [])]
+    await bewaar(naam, id)
   } finally {
     bezig.value = null
   }
@@ -112,7 +90,7 @@ async function wijzig(a: Account, e: Event) {
   }
   try {
     const nieuw = await bron.wijzigAccountnaam(a.id, naam)
-    lijst.value = opNaam(lijst.value.map(x => (x.id === a.id ? nieuw : x)))
+    vervang(nieuw)
     toon(`${a.naam} heet nu ${nieuw.naam}`)
   } catch (err) {
     invoer.value = a.naam ?? ''
@@ -126,37 +104,36 @@ async function wijzig(a: Account, e: Event) {
     <div class="blokkop">
       <div>
         <h2>Wie is wie op Planning</h2>
-        <p class="klein">Koppel elke naam op de lijsten Planning en Projectmanager (onder Mensen) aan het account van die persoon. Daarmee plant hij in zijn eigen rij, of als projectmanager overal. De naam van het account hoeft niet gelijk te zijn: N. Starmans kan de rij Nuria hebben.</p>
+        <p class="klein">Koppel elke naam op de lijst Planning (onder Mensen) aan het account van die persoon. Die ziet op Planning dan JIJ bij de eigen rij staan. Plannen kan iedereen, in elke rij. De naam van het account hoeft niet gelijk te zijn: N. Starmans kan de rij Nuria hebben.</p>
       </div>
       <button type="button" class="knop klein" :disabled="stand === 'laden'" @click="laad">Vernieuwen</button>
     </div>
 
-    <div v-if="stand === 'laden'" class="laden" aria-busy="true"><span class="laden-regel" /><span class="laden-regel" /></div>
+    <div v-if="stand === 'laden' || stand === 'leeg'" class="laden" aria-busy="true"><span class="laden-regel" /><span class="laden-regel" /></div>
     <div v-else-if="stand === 'fout'" class="leeg-staat">{{ fout }} <button type="button" class="link" @click="laad">Probeer het opnieuw</button></div>
     <template v-else>
       <div v-if="voorstel.size > 1" class="koppel-voorstellen">
         <button type="button" class="knop klein" :disabled="!!bezig" @click="neemAlles">Neem de {{ voorstel.size }} voorstellen over</button>
         <span class="klein">Op voornaam, e-mailadres of voorletter. Kijk ze eerst even na.</span>
       </div>
-      <p v-if="!rijen.length" class="leeg-staat">Er staan nog geen namen op de lijsten Planning en Projectmanager (onder Mensen).</p>
+      <p v-if="!rijen.length" class="leeg-staat">Er staan nog geen namen op de lijst Planning (onder Mensen).</p>
       <div v-else class="lijst koppel-lijst">
-        <div class="kolkop"><span>Naam op de lijst</span><span>Lijst</span><span>Account</span></div>
+        <div class="kolkop"><span>Naam op Planning</span><span>Account</span></div>
         <div v-for="n in rijen" :key="n.naam" class="rij">
           <div class="rij-hoofd">
             <b>{{ n.naam }}</b>
-            <span class="koppel-waar">{{ n.waar.length ? n.waar.join(' en ') : 'Op geen lijst meer' }}</span>
             <span class="koppel-keuze">
               <select
                 class="veld" :value="vanNaam.get(n.naam) ?? ''" :disabled="bezig === n.naam" :aria-label="`Account van ${n.naam}`"
                 @change="e => kies(n.naam, e)"
               >
-                <option value="">{{ n.waar.length ? 'Nog niet gekoppeld' : 'Weghalen' }}</option>
+                <option value="">{{ n.over ? 'Weghalen' : 'Nog niet gekoppeld' }}</option>
                 <option v-for="a in lijst" :key="a.id" :value="a.id">{{ a.naam ?? 'Nog geen naam' }} · {{ a.email }}</option>
               </select>
               <button v-if="voorstel.get(n.naam)" type="button" class="knop klein" :disabled="!!bezig" @click="neem(n.naam, voorstel.get(n.naam)!)">
                 Koppel aan {{ wie(voorstel.get(n.naam)!) }}
               </button>
-              <small v-if="!n.waar.length" class="accounts-letop koppel-noot">Geeft geen rechten zolang de naam op geen lijst staat; komt hij terug, dan geldt de koppeling weer.</small>
+              <small v-if="n.over" class="accounts-letop koppel-noot">Staat op geen lijst meer; komt de naam terug, dan geldt de koppeling weer.</small>
               <small v-else-if="overgenomen(n.naam)" class="accounts-letop koppel-noot">Overgenomen op voornaam bij de overstap: kijk na of dit klopt, en kies anders het goede account.</small>
             </span>
           </div>
@@ -171,7 +148,7 @@ async function wijzig(a: Account, e: Event) {
       </div>
     </div>
     <div v-if="stand === 'klaar'" class="lijst accounts-lijst">
-      <div class="kolkop"><span>Naam</span><span>E-mailadres</span><span>Op Planning</span></div>
+      <div class="kolkop"><span>Naam</span><span>E-mailadres</span><span>Rol en rij op Planning</span></div>
       <div v-for="a in lijst" :key="a.id" class="rij">
         <div class="rij-hoofd">
           <input
@@ -180,7 +157,7 @@ async function wijzig(a: Account, e: Event) {
           >
           <span class="accounts-mail">{{ a.email }}</span>
           <span class="accounts-planning">
-            {{ opPlanning(a, opPlanningVan(a.id, koppelingen, lijsten)) }}
+            {{ rolEnRij(a, koppelingen, PLANMENSEN) }}
             <small v-if="!a.naam" class="accounts-letop">Nog geen naam opgegeven: kiest hem zelf bij de eerste inlog. Kent niemand dit adres, dan vroeg iemand er alleen een inloglink voor aan.</small>
           </span>
         </div>

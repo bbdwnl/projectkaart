@@ -315,8 +315,8 @@ export interface Adres {
 export interface Account { id: string, email: string, naam: string | null, rol: 'mt' | 'medewerker' }
 
 /**
- * Van wie een naam op de lijsten Planning en Projectmanager is (tabel naamkoppelingen, beslissing 61): het MT koppelt hem
- * onder Instellingen → Accounts aan een account. Die koppeling geeft de rechten op Planning, niet de naam van het account.
+ * Van wie een naam op de lijst Planning is (tabel naamkoppelingen, beslissing 61): het MT koppelt hem onder Instellingen →
+ * Accounts aan een account. Zo herkent de app je eigen rij; rechten geeft het niet (beslissing 63).
  */
 export interface Naamkoppeling {
   naam: string
@@ -342,11 +342,6 @@ export interface Blok {
   notitie: string | null
   gewijzigd_door?: string | null
   gewijzigd_op?: string | null
-  /**
-   * Door het MT of een projectmanager gemaakt of het laatst gewijzigd (beslissingen 57 en 59): dan kunnen alleen zij
-   * het nog wijzigen. Wat iemand bij zichzelf plant, is false. Vult de database in.
-   */
-  van_mt?: boolean
   /** Alleen in de app: een vast vrij dagdeel uit iemands werkweek, geen rij in de database. Telt als afwezig. */
   vrij?: boolean
 }

@@ -1,4 +1,4 @@
-import type { Blok, Werkweek } from './types'
+import type { Blok, IsoDatum, Werkweek } from './types'
 import { naarDatum, naarIso } from './datum'
 
 // Planning (beslissing 56): wie wanneer aan welk project werkt. Alles rekent in werkuren op één as zonder weekend: een
@@ -194,6 +194,21 @@ export function metWijziging(alle: Blok[], w: Wijziging): Blok[] {
   const anders = new Set([...w.weg, ...w.bewaar.map(b => b.id)])
   return [...alle.filter(b => !anders.has(b.id)), ...w.bewaar]
 }
+
+/**
+ * Iedereen plant (beslissing 63): heeft een ander intussen iets gewijzigd of weggehaald van wat ik met `gedaan` deed? Dan
+ * kan het niet meer ongedaan, want dat zou zijn werk terugdraaien. Geeft het blok zoals het nu is, 'weg', of null als
+ * alles nog is zoals ik het achterliet. Een blok buiten de geladen dagen (bereik) is niet te zien en telt niet.
+ */
+export function intussen(nu: Blok[], gedaan: Wijziging, bereik: { van: IsoDatum, tot: IsoDatum }): Blok | 'weg' | null {
+  const er = new Map(nu.map(b => [b.id, b]))
+  for (const b of gedaan.bewaar) {
+    const c = er.get(b.id)
+    if (c ? PLANVELDEN.some(v => (c[v] ?? null) !== (b[v] ?? null)) : b.van <= bereik.tot && b.tot >= bereik.van) return c ?? 'weg'
+  }
+  return gedaan.weg.map(id => er.get(id)).find(b => !!b) ?? null
+}
+const PLANVELDEN = ['persoon', 'project_id', 'van', 'van_uur', 'uren', 'notitie'] as const
 
 /** Blokken die elkaar overlappen (twee mensen planden tegelijk) komen onder elkaar: per blok de baan. */
 export function banen(blokken: Blok[]): { baan: Map<string, number>, aantal: number } {

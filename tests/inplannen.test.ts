@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { banen, maandagVan, maandTekst, maandVan, weekNr, begin, beginTekst, bezetting, botst, duur, einde, knip, metPlek, moment, omkeren, metWijziging, periode, plaats, plek, ruimte, vrijeBlokken, vrijeTijd, werkdag, werkdagNr, werkweekVan } from '~/lib/inplannen'
+import { banen, maandagVan, maandTekst, maandVan, weekNr, begin, beginTekst, bezetting, botst, duur, einde, intussen, knip, metPlek, moment, omkeren, metWijziging, periode, plaats, plek, ruimte, vrijeBlokken, vrijeTijd, werkdag, werkdagNr, werkweekVan } from '~/lib/inplannen'
 import type { Blok } from '~/lib/types'
 
 // Week 50 van 2026: maandag 7 tot en met vrijdag 11 december; maandag 14 is de week erna.
@@ -93,6 +93,30 @@ describe('inplannen', () => {
   it('naar iemand anders verplaatsen zet de persoon om', () => {
     const w = plaats([blok('a', MA, 8)], { id: 'a', persoon: 'Nora', project_id: 'p1', notitie: null, vanaf: MA, uren: 8 }, 'invullen', maakId)
     expect(w.bewaar).toMatchObject([{ id: 'a', persoon: 'Nora', van: '2026-12-07', uren: 8 }])
+  })
+})
+
+describe('ongedaan maken als iedereen plant (beslissing 63)', () => {
+  const bereik = { van: '2026-12-07', tot: '2026-12-31' }
+  const a = blok('a', MA, 8)
+  const gedaan = { bewaar: [blok('a', DI, 8)], weg: ['b'] }
+  const na = metWijziging([a, blok('b', WO, 8)], gedaan)
+
+  it('kan zolang niemand anders eraan zat; wie en wanneer tellen niet mee', () => {
+    expect(intussen(na, gedaan, bereik)).toBeNull()
+    expect(intussen([...na.map(b => ({ ...b, gewijzigd_door: 'Tess' })), blok('c', VR, 8)], gedaan, bereik)).toBeNull()
+  })
+
+  it('kan niet als een ander het blok verzette, weghaalde of terugzette', () => {
+    const verzet = { ...blok('a', DO, 8), gewijzigd_door: 'Benno' }
+    expect(intussen([verzet], gedaan, bereik)).toBe(verzet)
+    expect(intussen([{ ...blok('a', DI, 8), notitie: 'VO' }], gedaan, bereik)).toMatchObject({ notitie: 'VO' })
+    expect(intussen([], gedaan, bereik)).toBe('weg')
+    expect(intussen([...na, blok('b', WO, 8)], gedaan, bereik)).toMatchObject({ id: 'b' })
+  })
+
+  it('telt een blok buiten de geladen dagen niet als weggehaald', () => {
+    expect(intussen([], gedaan, { van: '2026-12-14', tot: '2026-12-31' })).toBeNull()
   })
 })
 

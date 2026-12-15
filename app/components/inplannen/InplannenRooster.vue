@@ -5,8 +5,7 @@ import { banen, begin, bezetting, dagTekst, duur, einde, periode, UREN_PER_DAG, 
 
 // Het rooster van Planning, in de opmaak van het planningsoverzicht: per persoon een rij, de werkdagen naast elkaar
 // (met een lijn tussen ochtend en middag), de blokken als kaartjes. Het rooster rekent een plek op het scherm om naar
-// een persoon en een moment (plekBij); het slepen zelf doet de pagina. Vaste vrije dagdelen staan gearceerd in de rij;
-// een blok dat je niet mag wijzigen (van het MT of een projectmanager, of van een ander) blijft staan en opent bij een klik.
+// een persoon en een moment (plekBij); het slepen zelf doet de pagina. Vaste vrije dagdelen staan gearceerd in de rij.
 export interface Rij { naam: string, oud: boolean, ik: boolean }
 export interface Voorbeeld { persoon: string, start: number, uren: number, botst: boolean }
 export type Gereedschap = 'verplaatsen' | 'knippen' | 'weghalen'
@@ -20,15 +19,13 @@ const props = defineProps<{
   dagen: number
   vandaag: Date
   gereedschap: Gereedschap
-  /** Mag deze gebruiker hier plannen (MT, projectmanager of eigen rij; breed scherm)? */
+  /** Kan er gepland worden (op een breed scherm), of alleen gekeken? */
   bewerken: boolean
   voorbeeld: Voorbeeld | null
   /** Het blok dat versleept of gerekt wordt: staat licht. */
   gesleept: string | null
   /** Er is een project gekozen: een klik op een lege plek plant het daar in. */
   kiezen: boolean
-  /** Mag deze gebruiker dit blok wijzigen (verslepen, rekken, knippen, weghalen)? */
-  mag: (b: Blok) => boolean
   /** De werkweek per persoon: uren per week en vaste vrije dagdelen. */
   werkweken: Map<string, Werkweek>
 }>()
@@ -95,17 +92,17 @@ defineExpose({ plekBij, momentBij })
 const knip = ref<{ id: string, m: number } | null>(null)
 function knipLijn(e: PointerEvent, b: Blok) {
   const m = momentBij(e.clientX)
-  if (props.gereedschap !== 'knippen' || m === null || b.uren < 2 || !props.mag(b)) return (knip.value = null)
+  if (props.gereedschap !== 'knippen' || m === null || b.uren < 2) return (knip.value = null)
   knip.value = { id: b.id, m: Math.max(begin(b) + 1, Math.min(einde(b) - 1, Math.round(m))) }
 }
 
-const pakbaar = (b: Blok) => props.bewerken && props.gereedschap === 'verplaatsen' && props.mag(b)
+const pakbaar = computed(() => props.bewerken && props.gereedschap === 'verplaatsen')
 function neer(e: PointerEvent, b: Blok) {
-  if (pakbaar(b)) emit('pak', e, b, 'blok')
+  if (pakbaar.value) emit('pak', e, b, 'blok')
 }
 function klik(e: MouseEvent, b: Blok) {
   // Verplaatsen met bewerken loopt via neer (de pagina ziet of het een klik of slepen was).
-  if (pakbaar(b)) return
+  if (pakbaar.value) return
   emit('klik', b, momentBij(e.clientX) ?? begin(b))
 }
 function leeg(e: MouseEvent, persoon: string) {
@@ -153,14 +150,14 @@ function leeg(e: MouseEvent, persoon: string) {
             />
             <div
               v-for="b in perRij.get(r.naam)!.bs" :key="b.id" class="ip-blok"
-              :class="{ afwezig: !b.project_id, 'door-links': begin(b) < van, 'door-rechts': einde(b) > tot, licht: gesleept === b.id, vast: bewerken && !mag(b) }"
+              :class="{ afwezig: !b.project_id, 'door-links': begin(b) < van, 'door-rechts': einde(b) > tot, licht: gesleept === b.id }"
               :style="stijl(b, perRij.get(r.naam)!.baan.get(b.id) ?? 0)" :title="titel(b)"
               @pointerdown="neer($event, b)" @pointermove="knipLijn($event, b)" @pointerleave="knip = null" @click.stop="klik($event, b)"
             >
               <b>{{ b.project_id ? naam(b) : b.notitie || 'Afwezig' }}</b>
               <small>{{ b.uren }}u</small>
               <i v-if="knip?.id === b.id" class="ip-knip" :style="{ left: `${(knip.m - begin(b)) / b.uren * 100}%` }" aria-hidden="true" />
-              <span v-if="pakbaar(b) && einde(b) <= tot" class="ip-rek" title="Sleep om korter of langer te maken" @pointerdown.stop="emit('pak', $event, b, 'rek')" @click.stop />
+              <span v-if="pakbaar && einde(b) <= tot" class="ip-rek" title="Sleep om korter of langer te maken" @pointerdown.stop="emit('pak', $event, b, 'rek')" @click.stop />
             </div>
             <div
               v-if="voorbeeld?.persoon === r.naam" class="ip-voorbeeld" :class="{ botst: voorbeeld.botst }"

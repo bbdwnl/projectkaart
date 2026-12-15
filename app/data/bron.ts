@@ -78,16 +78,14 @@ export interface Bron {
   verwijderActie(id: string): Promise<void>
   /** Planning: de blokken die de periode raken (van en tot als datum, tot en met). */
   planning(van: IsoDatum, tot: IsoDatum): Promise<Blok[]>
-  /** Planning: blokken opslaan (nieuw of gewijzigd) en weghalen, in één keer. De database bewaakt wie wat mag. */
+  /** Planning: blokken opslaan (nieuw of gewijzigd) en weghalen, in één keer. Iedere medewerker mag dat (beslissing 63). */
   wijzigPlanning(w: { bewaar: BlokInvoer[], weg: string[] }): Promise<void>
-  /** Planning: plan ik overal, zoals het MT (het MT of een projectmanager, beslissing 59)? Zegt de database. */
-  plantOveral(): Promise<boolean>
 
   /** Accounts: wie met een eigen BBDW-adres heeft ingelogd, met naam, e-mailadres en rol (beslissing 60). */
   accounts(): Promise<Account[]>
   /** Accounts: de naam van een account verbeteren (alleen het MT; uniek, minstens twee tekens). */
   wijzigAccountnaam(id: string, naam: string): Promise<Account>
-  /** Accounts: van wie elke naam op de lijsten Planning en Projectmanager is (beslissing 61). */
+  /** Accounts: van wie elke naam op de lijst Planning is (beslissing 61). */
   naamkoppelingen(): Promise<Naamkoppeling[]>
   /** Accounts: een naam van de lijsten aan een account koppelen, of (null) de koppeling weghalen. Alleen het MT. */
   koppelNaam(naam: string, profielId: string | null): Promise<void>

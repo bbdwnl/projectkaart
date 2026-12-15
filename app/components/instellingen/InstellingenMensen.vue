@@ -3,9 +3,31 @@ import { ROLLEN } from '~/lib/fasen'
 import { ROL_IDS } from '~/lib/instellingen'
 
 // Wie welke rol kan hebben (de keuzes in de chip op de kaart, bij een nieuw project en onder Details), wie eigenaar
-// van een taak of actiehouder kan zijn, wie buddy kan zijn, en wie je inplant onder Planning. De projectmanagers plannen
-// ook onder Planning, net als het MT (beslissing 59). Van wie een naam is, koppelt het MT onder Accounts (beslissing 61).
-const { concept, gewijzigd, bezig, isMt, opgeslagen, opslaan, standaardTerug, herstel } = useInstellingBewerken('mensen')
+// van een taak of actiehouder kan zijn, wie buddy kan zijn, en wie je inplant onder Planning (plannen zelf mag iedereen,
+// beslissing 63). Van wie een naam op Planning is, koppelt het MT hier bij het toevoegen of onder Accounts (beslissing 61).
+const { koppel, koppelingen, laad } = useKoppelingen()
+/** Wie onder Planning met een account is toegevoegd of hernoemd: die koppelingen worden bij Opslaan bewaard (beslissing 61). */
+const koppelen = ref<Record<string, string>>({})
+const { concept, gewijzigd, bezig, isMt, opgeslagen, opslaan, standaardTerug, herstel } = useInstellingBewerken('mensen', {
+  // Eerst koppelen, dan de lijst: lukt het koppelen niet, dan wordt er niets opgeslagen.
+  voorOpslaan: async (nieuw) => {
+    const op = new Set([...nieuw.planning, ...Object.values(nieuw.rollen).flat()].map(n => n.trim()))
+    const wie = new Set<string>()
+    for (const [naam, id] of Object.entries(koppelen.value)) {
+      if (!op.has(naam)) continue
+      await koppel(naam, id)
+      wie.add(id)
+    }
+    // Een oude naam van dezelfde persoon (hernoemd) die op geen lijst meer staat: die koppeling mag weg.
+    for (const k of koppelingen.value.filter(k => wie.has(k.profiel_id) && !op.has(k.naam))) await koppel(k.naam, null)
+    koppelen.value = {}
+  },
+})
+onMounted(laad)
+function terug() {
+  herstel()
+  koppelen.value = {}
+}
 </script>
 
 <template>
@@ -19,7 +41,6 @@ const { concept, gewijzigd, bezig, isMt, opgeslagen, opslaan, standaardTerug, he
     <fieldset class="kaal inst-raster" :disabled="!isMt">
       <div v-for="r in ROL_IDS" :key="r" class="kaart inst-kaart">
         <span class="tab">{{ ROLLEN[r].naam }}</span>
-        <p v-if="r === 'pm'" class="klein">Plant ook onder Planning, net als het MT: in elke rij, en wat zij plannen kan de persoon op die rij niet aanpassen. Koppel de naam onder Accounts aan het account van die persoon. Zet hier alleen wie nu projectmanager is.</p>
         <InstellingenNamen v-model="concept.rollen[r]" :label="ROLLEN[r].naam" />
       </div>
       <div class="kaart inst-kaart">
@@ -34,11 +55,11 @@ const { concept, gewijzigd, bezig, isMt, opgeslagen, opslaan, standaardTerug, he
       </div>
       <div class="kaart inst-kaart">
         <span class="tab">Planning</span>
-        <p class="klein">Wie je inplant onder Planning: de tekenaars en interieur, in deze volgorde. Koppel elke naam onder Accounts aan het account van die persoon; dan plant hij zelf in zijn eigen rij. De planning hangt aan de naam: hernoem je iemand, dan blijft wat er al stond onder de oude naam, en koppel je de nieuwe naam opnieuw.</p>
-        <InstellingenNamen v-model="concept.planning" label="Planning" voorbeeld="Naam" />
+        <p class="klein">Wie je inplant onder Planning: de tekenaars en interieur, in deze volgorde. Kies bij toevoegen het account van de persoon: die ziet op Planning dan JIJ bij de eigen rij staan. De naam op Planning is die van het account; maak hem korter als je wilt. Hernoem je iemand, dan blijft wat er al gepland stond onder de oude naam.</p>
+        <InstellingenPlanmensen v-model="concept.planning" v-model:koppelen="koppelen" />
         <InstellingenWerkweken v-model="concept.werkweken" :namen="concept.planning" />
       </div>
     </fieldset>
-    <InstellingenOpslaan :gewijzigd="gewijzigd" :bezig="bezig" :is-mt="isMt" :opgeslagen="opgeslagen" @opslaan="opslaan" @herstel="herstel" @standaard="standaardTerug" />
+    <InstellingenOpslaan :gewijzigd="gewijzigd" :bezig="bezig" :is-mt="isMt" :opgeslagen="opgeslagen" @opslaan="opslaan" @herstel="terug" @standaard="standaardTerug" />
   </section>
 </template>
