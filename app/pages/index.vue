@@ -55,6 +55,19 @@ async function zetGereed(x: Actiepunt, gereed: boolean) {
     toon(foutTekst(e), 'fout')
   }
 }
+/** De slagingskans vanuit de Overall Planning, meteen op het scherm; bij een fout terug. */
+async function zetKans(p: Project, slagingskans: number | null) {
+  const vorige = p.slagingskans
+  const zet = (w: Partial<Project>) => (projecten.value = projecten.value.map(x => (x.id === p.id ? { ...x, ...w } : x)))
+  zet({ slagingskans })
+  try {
+    zet(await bron.bewaarProject(p.id, { slagingskans }))
+    toon(`${p.naam}: slagingskans ${slagingskans === null ? 'onbekend' : `${slagingskans}%`} · in het logboek`)
+  } catch (e) {
+    zet({ slagingskans: vorige })
+    toon(foutTekst(e), 'fout')
+  }
+}
 const datumBij = (p: Project) => {
   const d = SORTEERDATUM[sortering.value]
   return d ? { naam: d.naam, waarde: p[d.veld] } : null
@@ -199,7 +212,7 @@ async function maakProject() {
     <div v-if="stand === 'laden'" class="laden" aria-busy="true"><span class="laden-regel" /><span class="laden-regel" /></div>
     <div v-else-if="stand === 'fout'" class="leeg-staat">{{ fout }} <button type="button" class="link" @click="laad()">Probeer het opnieuw</button></div>
     <PlanningOverzicht v-else-if="weergave === 'planning'" :projecten="projecten" fasefilter />
-    <PlanningOverall v-else-if="weergave === 'overall'" :projecten="projecten" :nu="nu" />
+    <PlanningOverall v-else-if="weergave === 'overall'" :projecten="projecten" :nu="nu" @kans="zetKans" />
     <PlanningSignalen v-else-if="weergave === 'aandachtspunten'" :lijst="punten" />
     <PlanningActiepunten v-else-if="weergave === 'actiepunten'" :lijst="actieLijst" :nu="nu" @gereed="zetGereed" />
     <template v-else>

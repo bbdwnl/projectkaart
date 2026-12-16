@@ -2,6 +2,7 @@ import type { Fase, Project, Rol } from './types'
 import { dagenTussen, naarDatum, plusDagen, plusMaand } from './datum'
 import { voornaam } from './overzicht'
 import { asTussen, OPEN_DAGEN, type Tijdas } from './planning'
+import { kansGroep, type KansGroep } from './leads'
 
 // Overall Planning (beslissing 64): de afbouw van alle projecten op één tijdlijn, naar het voorbeeld van de lijst
 // "Overall planning projecten afbouw" van de opdrachtgever. Per fase een groep, met KTP, MTP en LTP bovenaan.
@@ -25,6 +26,29 @@ export function inktOp(kleur: string): '#111111' | '#ffffff' {
   const licht = 0.2126 * r + 0.7152 * g + 0.0722 * b
   return 1.05 / (licht + 0.05) > (licht + 0.05) / 0.0555 ? '#ffffff' : '#111111'
 }
+
+/**
+ * De rand om de balk laat de slagingskans zien (beslissing 66). Eigen kleuren en niet die van het stoplicht: het oker
+ * daarvan is ook de kleur van ontwikkeling. Het percentage staat altijd bij de naam, dus de kleur is nooit het enige.
+ */
+export const KANSRANDEN: { id: KansGroep, naam: string, kleur: string }[] = [
+  { id: 'hoog', naam: '75%', kleur: '#2e7d32' },
+  { id: 'midden', naam: '50%', kleur: '#f57c00' },
+  { id: 'laag', naam: '0–25%', kleur: '#d32f2f' },
+  { id: 'onbekend', naam: 'onbekend', kleur: '#8a8a8a' },
+]
+
+/** In uitvoering gaat een project door; de slagingskans doet er alleen in de fasen ervoor toe. */
+export const kansTelt = (p: Project) => p.fase !== 'uitvoering'
+
+/** De rand bij de slagingskans; null als het project zeker doorgaat (100%, of in uitvoering). */
+export function kansRand(p: Project) {
+  if (!kansTelt(p) || p.slagingskans === 100) return null
+  return KANSRANDEN.find(r => r.id === kansGroep(p.slagingskans))!
+}
+
+/** Hoe zwaar een project meetelt in het gewogen aantal. Een onbekende kans telt vol mee: liever te druk geschat dan te rustig. */
+export const gewichtVan = (p: Project) => kansTelt(p) ? (p.slagingskans ?? 100) / 100 : 1
 
 /** Korte, middellange en lange termijn: tot hoeveel maanden vanaf vandaag. */
 const TERMIJNEN = [
@@ -117,12 +141,12 @@ export function termijnen(as: Tijdas, nu: Date) {
   })
 }
 
-/** Het grootste aantal afbouwen tegelijk, en de eerste dag waarop het er zoveel zijn. */
-export function meesteTegelijk(regels: OverallRegel[]): { aantal: number, vanaf: Date } | null {
+/** Het grootste aantal afbouwen tegelijk, en de eerste dag waarop het er zoveel zijn. Met gewicht telt een regel naar rato mee. */
+export function meesteTegelijk(regels: OverallRegel[], gewicht: (r: OverallRegel) => number = () => 1): { aantal: number, vanaf: Date } | null {
   let meeste: { aantal: number, vanaf: Date } | null = null
   // Het aantal loopt alleen op als er een afbouw start, dus die dagen nakijken is genoeg.
   for (const vanaf of regels.map(r => r.afbouw.van).sort((a, b) => a.getTime() - b.getTime())) {
-    const aantal = regels.filter(r => r.afbouw.van <= vanaf && r.afbouw.tot > vanaf).length
+    const aantal = regels.filter(r => r.afbouw.van <= vanaf && r.afbouw.tot > vanaf).reduce((som, r) => som + gewicht(r), 0)
     if (!meeste || aantal > meeste.aantal) meeste = { aantal, vanaf }
   }
   return meeste

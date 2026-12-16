@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { leegProject } from '~/lib/leads'
-import { inktOp, meesteTegelijk, overallAs, overallGroepen, overallRegels, termijnen } from '~/lib/overall'
+import { gewichtVan, inktOp, kansRand, meesteTegelijk, overallAs, overallGroepen, overallRegels, termijnen } from '~/lib/overall'
 import type { Project } from '~/lib/types'
 
 const nu = new Date(2026, 11, 14)
@@ -109,5 +109,33 @@ describe('Overall Planning', () => {
       r('2027-03-01', '2027-06-01'),
       r('2027-04-01', '2027-05-01'),
     ]))).toEqual({ aantal: 3, vanaf: new Date(2027, 3, 1) })
+  })
+
+  it('geeft de rand van de slagingskans: groen, oranje, rood of grijs, en geen bij 100% of in uitvoering', () => {
+    const rand = (extra: Partial<Project>) => kansRand(project(extra))?.id ?? null
+    expect([75, 50, 25, 0, null].map(slagingskans => rand({ slagingskans }))).toEqual(['hoog', 'midden', 'laag', 'laag', 'onbekend'])
+    expect(rand({ fase: 'haalbaarheid', slagingskans: 50 })).toBe('midden')
+    expect(rand({ slagingskans: 100 })).toBeNull()
+    // In uitvoering gaat het door, wat er ook nog op de kaart staat.
+    expect(rand({ fase: 'uitvoering', slagingskans: 25 })).toBeNull()
+    expect(rand({ fase: 'uitvoering' })).toBeNull()
+  })
+
+  it('laat een project meetellen naar zijn slagingskans; onbekend en uitvoering tellen vol mee', () => {
+    expect([100, 75, 50, 25, 0, null].map(slagingskans => gewichtVan(project({ slagingskans })))).toEqual([1, 0.75, 0.5, 0.25, 0, 1])
+    expect(gewichtVan(project({ fase: 'uitvoering', slagingskans: 25 }))).toBe(1)
+  })
+
+  it('weegt het grootste aantal tegelijk naar slagingskans; dat kan in een andere periode vallen', () => {
+    const r = (naam: string, van: string, tot: string, slagingskans: number | null) => project({ naam, datum_afbouw: van, datum_oplevering: tot, slagingskans })
+    const regels = overallRegels([
+      r('a', '2027-01-01', '2027-03-01', 100),
+      r('b', '2027-02-01', '2027-03-01', null),
+      r('c', '2028-01-01', '2028-06-01', 25),
+      r('d', '2028-02-01', '2028-06-01', 25),
+      r('e', '2028-03-01', '2028-06-01', 50),
+    ])
+    expect(meesteTegelijk(regels)).toEqual({ aantal: 3, vanaf: new Date(2028, 2, 1) })
+    expect(meesteTegelijk(regels, r => gewichtVan(r.p))).toEqual({ aantal: 2, vanaf: new Date(2027, 1, 1) })
   })
 })

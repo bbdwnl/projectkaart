@@ -747,6 +747,8 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .ov-telling{margin:20px 0 6px;color:var(--zwart)}
 .plan-legenda i.ov-legenda-casco{border:1px dashed #e68c80;background:#fcf2f0}
 .plan-legenda i.ov-legenda-open{background:linear-gradient(90deg,var(--stil) 25%,transparent)}
+.plan-legenda.ov-legenda-kans{margin-top:-6px}
+.plan-legenda.ov-legenda-kans i{box-sizing:border-box;height:13px;border:3px solid;border-radius:4px}
 .plan-legenda i.ov-legenda-vandaag{width:3px;height:14px;border-radius:0;background:var(--ov-rood)}
 .plan-legenda i.ov-legenda-grens{width:0;height:14px;border-radius:0;border-left:2px dashed var(--ov-rood)}
 .ov-in{min-width:920px;padding-bottom:0;container-type:inline-size}
@@ -776,12 +778,22 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .ov-rij .plan-lbl{position:sticky;left:var(--ov-rail);z-index:4;padding:4px 10px 4px 12px;background:var(--ov-rij)}
 .ov-rij .plan-lbl a{font-size:13px;line-height:16px}
 .ov-rij .plan-lbl small{font-size:11px;line-height:14px}
+.ov-rij .plan-lbl.met-kans{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-content:center}
+.ov-rij .plan-lbl.met-kans small{grid-column:1/-1}
+.ov-kans{position:relative;display:flex;align-items:center;height:18px;margin:-1px 0;padding:0 6px;border:1px solid #cfcfc8;border-radius:5px;background:var(--wit);font-size:11px;line-height:1;font-weight:700;cursor:pointer}
+.ov-kans:hover{border-color:var(--zwart)}
+.ov-kans.onbekend{border-style:dashed;color:var(--stil)}
+.ov-kans select{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);margin:0;opacity:0;font-size:16px;cursor:pointer}
+.ov-kans:focus-within{outline:3px solid var(--blauw);outline-offset:1px}
 .ov-spoor{position:relative;min-height:38px;margin-right:14px}
 .ov-balk,.ov-casco{position:absolute;top:50%;height:18px;margin-top:-9px;z-index:2;display:flex;align-items:center;overflow:hidden;white-space:nowrap;font-style:normal;container-type:inline-size}
 .ov-balk{border-radius:4px;background:var(--ov-kleur);color:var(--ov-inkt);font-size:11px;font-weight:700}
+/* De slagingskans (beslissing 66): een rand om de balk, met een kier ertussen zodat de kleur ook op goud en groen te zien
+   is. Een eigen element onder de balk: de balk knipt zijn inhoud af, en vervaagt zonder opleverdatum. */
+.ov-rand{position:absolute;top:50%;z-index:2;box-sizing:content-box;height:18px;margin:-14px 0 0 -5px;padding:2px;border:3px solid;border-radius:8px;background:var(--ov-rij)}
 .ov-balk.rechts{justify-content:flex-end}
 .ov-balk.rechts span{padding:0 6px 0 0}
-.ov-balk.open{-webkit-mask-image:linear-gradient(90deg,#000 25%,transparent);mask-image:linear-gradient(90deg,#000 25%,transparent)}
+.ov-balk.open,.ov-rand.open{-webkit-mask-image:linear-gradient(90deg,#000 25%,transparent);mask-image:linear-gradient(90deg,#000 25%,transparent)}
 .ov-casco{border:1px dashed #e68c80;border-right:0;background:#fcf2f0;color:var(--baksteen-diep);font-size:10px}
 .ov-balk span,.ov-casco span{padding-left:6px}
 @container (max-width:31px){.ov-balk span,.ov-casco span{display:none}}
@@ -791,6 +803,8 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 /* Past alles op het scherm, dan blijft de kop met KTP, MTP en LTP onder de balk staan bij het scrollen. */
 @media (min-width:1020px){.ov .plan-scroll{overflow:visible;overflow:clip}.ov-kop{position:sticky;top:64px}}
 @media (max-width:760px){.ov{--plan-lbl:178px;--ov-rail:24px}.ov-in{min-width:860px}.ov-zone{font-size:15px}}
+/* Op de telefoon staat de kans op de tweede regel: zo houdt de naam de volle breedte. */
+@media (max-width:760px){.ov-rij .plan-lbl.met-kans a{grid-column:1/-1}.ov-rij .plan-lbl.met-kans small{grid-column:1}.ov-rij .ov-kans{grid-area:2/2;height:16px}}
 @media print{.ov-kop{position:relative;top:0}.ov-rij{break-inside:avoid}}
 
 /* ---------- Planning (beslissing 56): klassen ip- ---------- */
