@@ -748,7 +748,7 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .plan-legenda i.ov-legenda-casco{border:1px dashed #e68c80;background:#fcf2f0}
 .plan-legenda i.ov-legenda-open{background:linear-gradient(90deg,var(--stil) 25%,transparent)}
 .plan-legenda.ov-legenda-kans{margin-top:-6px}
-.plan-legenda.ov-legenda-kans i{box-sizing:border-box;width:18px;height:14px;border:4px solid;border-radius:5px}
+.plan-legenda.ov-legenda-kans i{box-sizing:border-box;width:20px;height:15px;border:5px solid;border-radius:5px}
 .plan-legenda i.ov-legenda-vandaag{width:3px;height:14px;border-radius:0;background:var(--ov-rood)}
 .plan-legenda i.ov-legenda-grens{width:0;height:14px;border-radius:0;border-left:2px dashed var(--ov-rood)}
 .ov-in{min-width:920px;padding-bottom:0;container-type:inline-size}
@@ -790,7 +790,7 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .ov-balk{border-radius:4px;background:var(--ov-kleur);color:var(--ov-inkt);font-size:11px;font-weight:700}
 /* De slagingskans (beslissing 66): een rand om de balk, met een kier ertussen zodat de kleur ook op goud en groen te zien
    is. Een eigen element onder de balk: de balk knipt zijn inhoud af, en vervaagt zonder opleverdatum. */
-.ov-rand{position:absolute;top:50%;z-index:2;box-sizing:content-box;height:18px;margin:-15px 0 0 -6px;padding:2px;border:4px solid;border-radius:9px;background:var(--ov-rij)}
+.ov-rand{position:absolute;top:50%;z-index:2;box-sizing:content-box;height:18px;margin:-16px 0 0 -7px;padding:2px;border:5px solid;border-radius:10px;background:var(--ov-rij)}
 .ov-balk.rechts{justify-content:flex-end}
 .ov-balk.rechts span{padding:0 6px 0 0}
 .ov-balk.open,.ov-rand.open{-webkit-mask-image:linear-gradient(90deg,#000 25%,transparent);mask-image:linear-gradient(90deg,#000 25%,transparent)}
