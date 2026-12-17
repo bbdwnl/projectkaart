@@ -49,7 +49,7 @@ export function leadsVan(projecten: Project[], taken: Taak[], catalogus: Uitzond
 
 export interface LeadFilter {
   zoek: string
-  /** Een naam, 'geen' (nog geen accountmanager) of 'alle'. */
+  /** Een naam, 'geen' (nog geen adviseur) of 'alle'. */
   am: string
   kans: KansGroep | 'alle'
   prio: boolean

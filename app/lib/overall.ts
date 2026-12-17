@@ -74,7 +74,7 @@ export const MAANDEN = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 
 /** Een datum kort, om er veel onder elkaar te lezen: '24 aug 26'. */
 export const fmtKort = (d: Date) => `${d.getDate()} ${MAANDEN[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`
 
-/** In uitvoering en ontwikkeling de projectmanager (is die er in ontwikkeling nog niet, de projectontwikkelaar), in haalbaarheid de accountmanager. */
+/** In uitvoering en ontwikkeling de projectleider (is die er in ontwikkeling nog niet, de projectontwikkelaar), in haalbaarheid de adviseur. */
 const ROLLEN_BIJ: Partial<Record<Fase, Rol[]>> = { uitvoering: ['pm'], ontwikkeling: ['pm', 'po'], haalbaarheid: ['am'] }
 function wieVan(p: Project): OverallRegel['wie'] {
   for (const rol of ROLLEN_BIJ[p.fase] ?? []) {

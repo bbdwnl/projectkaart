@@ -233,15 +233,15 @@
   & .wg-groep{padding:8px 0 6px}
 
   /* procesflow en planning */
-  & .banden,& .spoor,& .fasen{gap:10px}
-  & .band{border-top-width:1px;font-weight:600}
+  & .spoor,& .fasen{gap:10px}
   & .knoop{width:16px;height:16px;border:1.5px solid var(--zwart)}
   & .knoop.nu{width:20px;height:20px;background:var(--blauw-diep);border-color:var(--blauw-diep)}
   & .spoor .lijn{height:2px;top:14px}
   & .fase .kaart{padding:10px 12px;min-height:0}
   & .fase .kaart h3{font-weight:600;font-size:15px;letter-spacing:0}
   & .fase .kaart p{font-size:12.5px;line-height:17px}
-  & .fase .kaart .rol{width:24px;height:24px;top:9px;right:9px;font-size:9px;border-width:1px}
+  & .fase .kaart .rollen{top:9px;right:9px}
+  & .fase .kaart .rol{min-width:24px;height:24px;padding:0 3px;font-size:9px;border-width:1px}
   & .fase.nu .kaart{border-color:var(--blauw-diep);box-shadow:inset 0 3px 0 var(--blauw-diep)}
   & .fase.straks .kaart{border-color:var(--lijn);background:var(--grijs-2)}
   & .eis{border-radius:var(--radius-s);padding:8px 10px 6px}

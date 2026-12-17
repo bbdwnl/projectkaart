@@ -49,13 +49,13 @@ describe('Overall Planning', () => {
     expect(zonder.map(p => p.naam)).toEqual(['Zonder'])
   })
 
-  it('noemt bij uitvoering en ontwikkeling de projectmanager, bij haalbaarheid de accountmanager', () => {
+  it('noemt bij uitvoering en ontwikkeling de projectleider, bij haalbaarheid de adviseur', () => {
     const mensen = { am: 'Jeroen de Wit', po: 'Michiel', pm: 'Dimitry', datum_afbouw: '2027-02-01' }
     const wie = (extra: Partial<Project>) => overallRegels([project({ ...mensen, ...extra })])[0]!.wie
     expect(wie({ fase: 'uitvoering' })).toEqual({ naam: 'Dimitry', rol: 'pm' })
     expect(wie({ fase: 'ontwikkeling' })).toEqual({ naam: 'Dimitry', rol: 'pm' })
     expect(wie({ fase: 'haalbaarheid' })).toEqual({ naam: 'Jeroen', rol: 'am' })
-    // Zolang er in ontwikkeling nog geen projectmanager is: de projectontwikkelaar.
+    // Zolang er in ontwikkeling nog geen projectleider is: de projectontwikkelaar.
     expect(wie({ fase: 'ontwikkeling', pm: null })).toEqual({ naam: 'Michiel', rol: 'po' })
     expect(wie({ fase: 'uitvoering', pm: null })).toBeNull()
   })

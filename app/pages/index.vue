@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Actie, Fase, Project, Taak, Uitzondering } from '~/lib/types'
-import { FASEN, faseInfo, faseKleur, MENSEN, ROLLEN } from '~/lib/fasen'
+import type { Actie, Fase, Project, Rol, Taak, Uitzondering } from '~/lib/types'
+import { FASEN, faseInfo, faseKleur, MENSEN, ROLLEN, rollenKort } from '~/lib/fasen'
 import { maakSlug } from '~/lib/leads'
 import { isAfgehandeld, kaartjesVan, KOLOMMEN, namenVan, overzichtZin, pastPersoon, pastWie, personen, SORTEERDATUM, sorteerKaartjes, SORTERINGEN, vindt, type Kaartje } from '~/lib/overzicht'
 import { vandaag } from '~/lib/datum'
@@ -112,7 +112,7 @@ const kolommen = computed(() => {
     const inFase = lopend.value.filter(k => k.p.fase === f)
     const gevonden = gezocht.value.filter(k => k.p.fase === f && pastWie(k, wie.value))
     return {
-      fase: f, naam: faseInfo(f).naam, kleur: faseKleur(f), rol: ROLLEN[faseInfo(f).rol].kort, totaal: inFase.length,
+      fase: f, naam: faseInfo(f).naam, kleur: faseKleur(f), rol: rollenKort(f), totaal: inFase.length,
       kaartjes: gevonden.filter(k => !isAfgehandeld(k.p)), afgehandeld: gevonden.filter(k => isAfgehandeld(k.p)),
     }
   })
@@ -123,7 +123,7 @@ const zin = computed(() => overzichtZin(lopend.value))
 const nieuwOpen = ref(false)
 const mailOpen = ref(false)
 const bezig = ref(false)
-const nieuw = reactive({ naam: '', nummer: '', fase: 'lead' as Fase, wie: '' })
+const nieuw = reactive({ naam: '', nummer: '', fase: 'lead' as Fase, wie: { am: '', po: '', pm: '', opzichter: '' } as Record<Rol, string> })
 /** De kolom die over de hele breedte staat, of 'alle' voor alle kolommen naast elkaar. Bewaard in een cookie. */
 const { kolom, zet, herstel } = useOverzichtWeergave()
 /** Sorteren en Filters: één paneel tegelijk open; dicht met Escape of een klik ernaast. */
@@ -146,11 +146,8 @@ onBeforeUnmount(() => {
 })
 /** Hoeveel filters aan staan: op de knop, want het paneel zelf is meestal dicht. */
 const aantalFilters = computed(() => [wie.value !== 'alle', pl.value !== 'alle', oz.value !== 'alle', prio.value, afgehandeld.value].filter(Boolean).length)
-/** Wie in de gekozen fase verantwoordelijk is: de AM bij lead en haalbaarheid, de PO in ontwikkeling, de PM daarna. */
-const nieuwRol = computed(() => faseInfo(nieuw.fase).rol)
-watch(nieuwRol, (rol) => {
-  if (!MENSEN[rol].includes(nieuw.wie)) nieuw.wie = ''
-})
+/** Wie er in de gekozen fase verantwoordelijk zijn; alleen die rollen vul je in en gaan mee. */
+const nieuwRollen = computed(() => faseInfo(nieuw.fase).rollen)
 async function maakProject() {
   const naam = nieuw.naam.trim()
   if (naam.length < 2) return toon('Geef het project een naam van minstens twee letters.', 'fout')
@@ -161,7 +158,7 @@ async function maakProject() {
       naam,
       fase: nieuw.fase,
       nummer: nieuw.nummer.trim() || null,
-      [nieuwRol.value]: nieuw.wie || null,
+      ...Object.fromEntries(nieuwRollen.value.map(r => [r, nieuw.wie[r] || null])),
     })
     toon('Project aangemaakt. Vul de details verder in, of ga naar Proces & Planning voor de deadlines.', 'ok', 6000)
     await navigateTo(`/projecten/${p.slug}#details`)
@@ -198,8 +195,8 @@ async function maakProject() {
         <label><span class="label">Fase</span>
           <select v-model="nieuw.fase" class="veld"><option v-for="f in FASEN" :key="f.id" :value="f.id">{{ f.naam }}</option></select>
         </label>
-        <label><span class="label">{{ ROLLEN[nieuwRol].naam }}</span>
-          <select v-model="nieuw.wie" class="veld"><option value="">nog niet gekozen</option><option v-for="m in MENSEN[nieuwRol]" :key="m" :value="m">{{ m }}</option></select>
+        <label v-for="r in nieuwRollen" :key="r"><span class="label">{{ ROLLEN[r].naam }}</span>
+          <select v-model="nieuw.wie[r]" class="veld"><option value="">nog niet gekozen</option><option v-for="m in MENSEN[r]" :key="m" :value="m">{{ m }}</option></select>
         </label>
         <div class="knoppen">
           <button type="submit" class="knop zwart" :disabled="bezig">{{ bezig ? 'Bezig…' : 'Opslaan' }}</button>
@@ -245,7 +242,7 @@ async function maakProject() {
               </div>
             </div>
             <div class="filtergroep">
-              <label class="filterkeuze"><span class="label">Projectleider</span>
+              <label class="filterkeuze"><span class="label">{{ ROLLEN.pm.naam }}</span>
                 <select v-model="pl" class="veld pil">
                   <option value="alle">Iedereen</option>
                   <option v-for="n in projectleiders" :key="n.id" :value="n.id">{{ n.id === 'geen' ? 'Nog niemand' : n.id }} ({{ n.aantal }})</option>

@@ -12,7 +12,7 @@ export const planningnamen = (planning: readonly string[]) => [...new Set(planni
 
 /**
  * De rijen onder Wie is wie op Planning: de namen op de lijst, en daarna de koppelingen aan een naam die op geen lijst
- * (meer) staat (over), zodat het MT ze kan opruimen. Een naam die alleen op de lijst Projectmanager staat, hoort hier niet:
+ * (meer) staat (over), zodat het MT ze kan opruimen. Een naam die alleen op de lijst Projectleider staat, hoort hier niet:
  * die koppeling bleef over van voor beslissing 63 en komt van pas als hij ook op Planning komt (naamVoorPlanning).
  */
 export function koppelrijen(l: Lijsten, koppelingen: readonly Naamkoppeling[]): { naam: string, over: boolean }[] {
@@ -23,7 +23,7 @@ export function koppelrijen(l: Lijsten, koppelingen: readonly Naamkoppeling[]): 
 
 /**
  * Onder welke naam een account op Planning komt als het MT hem onder Mensen toevoegt: de naam waaraan hij al gekoppeld
- * is (bijvoorbeeld op de lijst Projectmanager, zodat één koppeling voor allebei geldt), anders de naam van het account
+ * is (bijvoorbeeld op de lijst Projectleider, zodat één koppeling voor allebei geldt), anders de naam van het account
  * zelf, zodat de namen gelijk zijn. Het MT mag hem daarna nog korter maken.
  */
 export function naamVoorPlanning(a: Account, koppelingen: readonly Naamkoppeling[]): string {

@@ -55,7 +55,7 @@ const erbij = (r: BordRij) => [r.k.p.plaats, r.k.p.nummer].filter(Boolean).join(
             <b>{{ r.mijlpaal?.naam ?? 'nog geen datum' }}</b>
             <small v-if="details"><i :style="{ background: faseKleur(r.k.p.fase) }" aria-hidden="true" />{{ faseInfo(r.k.p.fase).naam }}</small>
           </span>
-          <span v-if="details" class="pr-b-wie" role="cell"><small>{{ ROLLEN[r.k.rol].kort }}</small> {{ r.k.wie ?? '—' }}</span>
+          <span v-if="details" class="pr-b-wie" role="cell"><template v-for="v in r.k.wie" :key="v.rol"><small>{{ ROLLEN[v.rol].kort }}</small> {{ v.wie ?? '—' }}&ensp;</template></span>
           <span class="pr-b-stand" role="cell"><b :data-licht="r.stand.licht">{{ r.stand.tekst }}</b></span>
         </div>
         <p v-else class="pr-bord-rij pr-bord-meer" :style="{ '--pr-i': n * indeling.perPaneel + i }">en nog {{ meer }} meer</p>

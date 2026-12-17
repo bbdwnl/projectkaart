@@ -265,7 +265,7 @@ describe('copilot-gereedschap', () => {
     expect(fouten[0]!.tekst).toMatch(/reden/)
     expect(fouten[1]!.tekst).toMatch(/Kies uit: .*Benno/)
     expect(fouten[2]!.tekst).toMatch(/projectdatums/)
-    expect(fouten[5]!.tekst).toMatch(/projectmanager/)
+    expect(fouten[5]!.tekst).toMatch(/projectleider/)
   })
 
   it('werkt projectdatums en rollen bij, en zet een leeg veld met null', async () => {

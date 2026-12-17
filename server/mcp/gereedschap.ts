@@ -141,8 +141,7 @@ const zin = (delen: { tekst: string }[]) => delen.map(d => d.tekst).join('')
 const iso = (d: Date | null) => (d ? naarIso(d) : null)
 
 function verantwoordelijk(p: Project): string {
-  const rol = faseInfo(p.fase).rol
-  return p[rol] ? `${ROLLEN[rol].kort} ${p[rol]}` : `${ROLLEN[rol].kort} nog niet gekozen`
+  return faseInfo(p.fase).rollen.map(rol => `${ROLLEN[rol].naam} ${p[rol] ?? 'nog niet gekozen'}`).join(', ')
 }
 
 function projectKort(p: Project, regels: TaakRegel[], ctx: Context) {
@@ -249,7 +248,7 @@ export function maakGereedschap(ctx: Context): Gereedschap[] {
         properties: {
           zoek: { type: 'string', description: 'Deel van de naam, het projectnummer of de plaats.' },
           fase: { type: 'string', enum: FASEN.map(f => f.id), description: 'Alleen projecten in deze fase.' },
-          verantwoordelijke: { type: 'string', description: 'Alleen projecten van deze persoon (AM, PO, PM of opzichter), op voornaam.' },
+          verantwoordelijke: { type: 'string', description: 'Alleen projecten van deze persoon (adviseur, projectontwikkelaar, projectleider of opzichter), op voornaam.' },
           alleen_aandacht: { type: 'boolean', description: 'Alleen projecten met taken te laat of let op.' },
           afgehandeld_ook: { type: 'boolean', description: 'Ook nazorg die is afgehandeld.' },
         },
@@ -312,7 +311,7 @@ export function maakGereedschap(ctx: Context): Gereedschap[] {
               soort: p.soort.join(', '),
               m2: p.m2,
               slagingskans: p.slagingskans === null ? null : `${p.slagingskans}%`,
-              rollen: zonderLeeg({ am: p.am, po: p.po, pm: p.pm, opzichter: p.opzichter, buddy: p.buddy }),
+              rollen: zonderLeeg({ adviseur: p.am, projectontwikkelaar: p.po, projectleider: p.pm, opzichter: p.opzichter, buddy: p.buddy }),
               datums: zonderLeeg(Object.fromEntries(DATUMVELDEN.map(d => [d.veld, p[d.veld]]))),
               sharepoint: p.sharepoint_url,
               sharepoint_extern: p.extern_url,
@@ -496,9 +495,9 @@ export function maakGereedschap(ctx: Context): Gereedschap[] {
           project: projectVeld,
           fase: { type: 'string', enum: FASEN.map(f => f.id), description: 'De nieuwe fase. Alleen het MT kan de fase wisselen.' },
           ...Object.fromEntries(DATUMVELDEN.map(d => [d.veld, datumVeld(d.naam)])),
-          am: { type: ['string', 'null'], description: 'Accountmanager, uit Instellingen → Mensen.' },
+          am: { type: ['string', 'null'], description: 'Adviseur, uit Instellingen → Mensen.' },
           po: { type: ['string', 'null'], description: 'Projectontwikkelaar, uit Instellingen → Mensen.' },
-          pm: { type: ['string', 'null'], description: 'Projectmanager, uit Instellingen → Mensen.' },
+          pm: { type: ['string', 'null'], description: 'Projectleider, uit Instellingen → Mensen.' },
           opzichter: { type: ['string', 'null'], description: 'Opzichter, uit Instellingen → Mensen.' },
           buddy: { type: ['string', 'null'], description: 'Buddy die meekijkt, uit Instellingen → Mensen.' },
           prio: { type: 'boolean' },

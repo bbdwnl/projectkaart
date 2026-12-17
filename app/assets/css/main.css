@@ -107,9 +107,6 @@ section.blok{padding:58px 0 0}
 
 /* ---------- procesflow ---------- */
 .flow{position:relative}
-.banden{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:12px}
-.band{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--stil);border-top:2px solid #d7d7d2;padding-top:6px}
-.band b{color:var(--zwart)}
 .spoor{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;min-height:58px;align-items:start;padding-top:2px}
 .spoor .stop{position:relative;z-index:1;display:grid;justify-items:center;gap:4px;min-width:0}
 .spoor .knoopplek{display:grid;place-items:center;height:30px}
@@ -128,7 +125,7 @@ section.blok{padding:58px 0 0}
 .knoop.nu::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--blauw);opacity:0;animation:ring 2.4s var(--uit) 1.6s 2}
 @keyframes ring{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(1.5)}}
 .tijdlijn.klaar .knoop{transform:scale(1)}
-.fasen{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:16px}
+.fasen{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:20px}
 .fase{display:flex;flex-direction:column;gap:14px}
 .fase-datums{display:grid;gap:8px}
 .fase-datums.naast-tijdlijn{display:none}
@@ -144,7 +141,10 @@ section.blok{padding:58px 0 0}
 .fase .kaart{padding:18px 16px 12px;min-height:104px}
 .fase .kaart h3{font-weight:900;font-size:21px;letter-spacing:-.02em}
 .fase .kaart p{margin:4px 0 0;font-size:13.5px;line-height:19px;color:var(--stil)}
-.fase .kaart .rol{position:absolute;top:12px;right:12px;font-size:10px;font-weight:700;letter-spacing:.08em;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--zwart)}
+/* De rollen van de fase: een rondje per rol, op de rand van de kaart zoals het label links, zodat de naam van de
+   fase de hele regel houdt. Een langere afkorting maakt er een pil van. */
+.fase .kaart .rollen{position:absolute;top:-16px;right:14px;display:flex;gap:4px}
+.fase .kaart .rol{font-size:10px;line-height:1;font-weight:700;letter-spacing:.04em;min-width:30px;height:30px;padding:0 4px;border-radius:15px;background:var(--wit);display:grid;place-items:center;border:2px solid var(--zwart)}
 .fase.nu .kaart{border-color:var(--blauw-diep);box-shadow:0 0 0 4px rgba(107,164,184,.28),var(--zacht)}
 .fase.straks .kaart{border-color:#c9c9c4;box-shadow:none}
 .fase.straks .kaart h3{color:#7a7a7a}
@@ -408,9 +408,10 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 @media (max-width:760px){
   .wrap{padding:0 16px}
   .nav{display:none}
-  .banden,.spoor{display:none}
+  .spoor{display:none}
   .fase-datums.naast-tijdlijn{display:grid}
   .fasen,.datums,.datums.drie{grid-template-columns:1fr}
+  .fasen{row-gap:26px}
   .datums.drie{max-width:none}
   .tl-as{display:none}
 }
@@ -517,7 +518,11 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 /* even hoge kaartjes: de kop, drie regels naam en de telling hebben altijd hun plek */
 .projectkaartje .kaartje-kop{display:flex;align-items:center;justify-content:space-between;gap:8px;height:22px;flex:none}
 .projectkaartje h3{font-weight:900;font-size:22px;line-height:1.05;letter-spacing:-.02em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;height:3.15em;flex:none}
-.projectkaartje .chip.wie{align-self:flex-start;margin-top:4px;font-size:15px;max-width:100%;white-space:nowrap;overflow:hidden}
+.projectkaartje .kaartje-wie{display:flex;gap:6px;margin-top:4px;min-width:0}
+.projectkaartje .chip.wie{min-width:0;font-size:15px;white-space:nowrap;overflow:hidden}
+.projectkaartje .chip.wie b{overflow:hidden;text-overflow:ellipsis}
+/* twee verantwoordelijken (ontwikkeling) naast elkaar op één regel, zodat alle kaartjes even hoog blijven */
+.projectkaartje .chip.wie:not(:only-child){gap:6px;padding:4px 10px 4px 9px;font-size:14px}
 .projectkaartje .chip.wie .label{font-size:9.5px}
 .projectkaartje .kaartje-datum{margin:0}
   .projectkaartje.met-telaat{border-color:var(--baksteen);box-shadow:0 0 0 3px rgba(194,110,96,.18),var(--zacht)}
@@ -537,10 +542,15 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .gridview .kolom-scheiding{grid-column:1/-1}
 .kolom-kop{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:10px;margin-bottom:18px;border-bottom:var(--rand)}
 .kolom-kop h2{display:flex;align-items:center;gap:9px;font-size:24px}
-.kolom-lijst{display:grid;gap:16px}
+.kolom-lijst{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .kolom-scheiding{margin:8px 0 -4px;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--stil)}
 .projectkaartje.afgehandeld h3{color:var(--stil)}
 .kolom .leeg-staat{padding:18px}
+/* vier smalle kolommen: de titel iets kleiner, zodat het aantal en de rollen ernaast passen */
+@media (min-width:1101px) and (max-width:1300px){
+  .kolommen:not(.gridview) .kolom-kop{gap:8px}
+  .kolommen:not(.gridview) .kolom-kop h2{font-size:19px;gap:7px}
+}
 @media (max-width:1100px){
   .kolommen{grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 22px}
 }
@@ -1523,7 +1533,8 @@ fieldset.kaal:disabled .inst-dag button{cursor:default}
 .meeting-naam{display:inline-flex;align-items:baseline;gap:10px;font-weight:900;font-size:20px;letter-spacing:-.02em;text-decoration:none;min-width:0}
 .meeting-naam:hover{text-decoration:underline}
 .meeting-naam .label{margin:0}
-.meeting-kop .chip{margin-left:auto;min-height:28px;font-size:13px}
+.meeting-wie{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.meeting-wie .chip{min-height:28px;font-size:13px}
 .meeting-waarom{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .meeting-waarom li{display:flex;gap:10px;align-items:baseline;font-size:15px;line-height:21px}
 .meeting-waarom i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--grijs);transform:translateY(-1px)}
@@ -1536,7 +1547,7 @@ fieldset.kaal:disabled .inst-dag button{cursor:default}
 .meeting-mijlpalen a{font-weight:700;text-decoration:none}
 .meeting-mijlpalen li>.n{white-space:nowrap}
 @media (max-width:760px){
-  .meeting-kop .chip{margin-left:0}
+  .meeting-wie{margin-left:0}
   .meeting-mijlpalen li{grid-template-columns:96px minmax(0,1fr);gap:2px 10px}
   .meeting-mijlpalen li>:nth-child(3),.meeting-mijlpalen li>:nth-child(4){grid-column:2}
 }

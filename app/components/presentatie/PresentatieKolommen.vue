@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Kaartje } from '~/lib/overzicht'
-import { faseInfo, faseKleur, ROLLEN } from '~/lib/fasen'
+import { faseInfo, faseKleur, rollenKort } from '~/lib/fasen'
 import { KOLOM_MATEN, type KolomIndeling, type SchermFase } from '~/lib/presentatie'
 
 // De weergave Kolommen: per fase een blok met de projecten als tegels, het dringendste eerst. De pagina rekent uit
@@ -9,7 +9,7 @@ import { KOLOM_MATEN, type KolomIndeling, type SchermFase } from '~/lib/presenta
 const props = defineProps<{ kaartjes: Kaartje[], meer: Partial<Record<SchermFase, number>>, fasen: SchermFase[], indeling: KolomIndeling, details: boolean, nu: Date, tik: number }>()
 
 const blokken = computed(() => props.fasen.map((f, i) => ({
-  fase: f, naam: faseInfo(f).naam, kleur: faseKleur(f), rol: ROLLEN[faseInfo(f).rol].kort,
+  fase: f, naam: faseInfo(f).naam, kleur: faseKleur(f), rol: rollenKort(f),
   kaartjes: props.kaartjes.filter(k => k.p.fase === f), meer: props.meer[f] ?? 0, kolommen: props.indeling.kolommen[i] ?? 1,
 })))
 /** Elke fase zo breed als zijn kolommen tegels, zodat alle tegels even breed zijn. De maten in em horen bij KOLOM_MATEN. */

@@ -108,6 +108,19 @@ function werkweken(v: unknown): Werkweek[] | null {
   return uit.slice(0, 100)
 }
 
+/**
+ * Zo heetten deze rollen tot beslissing 67. Bij het opslaan van Keuzelijsten gaan alle namen mee, dus de oude naam kan
+ * in de database staan zonder dat iemand hem koos: dan geldt de nieuwe.
+ */
+const OUDE_ROLNAMEN: Partial<Record<Rol, { kort: string, naam: string }>> = {
+  am: { kort: 'am', naam: 'accountmanager' },
+  pm: { kort: 'pm', naam: 'projectmanager' },
+}
+function rolnaam(v: unknown, max: number, oud: string | undefined): string | null {
+  const t = tekst(v, max)
+  return t && t.toLowerCase() !== oud ? t : null
+}
+
 /** Keuzes met een code en een naam; een code komt één keer voor. */
 function keuzes(v: unknown): Keuze[] | null {
   if (!Array.isArray(v)) return null
@@ -217,7 +230,7 @@ export function lees<S extends Sleutel>(sleutel: S, waarde: unknown): Instelling
         })),
         rollen: Object.fromEntries(ROL_IDS.map((id) => {
           const r = isObject(ro[id]) ? ro[id] : {}
-          return [id, { kort: tekst(r.kort, 20) ?? s.rollen[id].kort, naam: tekst(r.naam, 60) ?? s.rollen[id].naam }]
+          return [id, { kort: rolnaam(r.kort, 20, OUDE_ROLNAMEN[id]?.kort) ?? s.rollen[id].kort, naam: rolnaam(r.naam, 60, OUDE_ROLNAMEN[id]?.naam) ?? s.rollen[id].naam }]
         })),
         subfasen: keuzes(w.subfasen) ?? s.subfasen,
         soorten: keuzes(w.soorten) ?? s.soorten,

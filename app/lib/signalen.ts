@@ -63,7 +63,7 @@ export function signalen(projecten: Project[], nu: Date): Signaal[] {
   lijst('klopt-niet', 'Oplevering is voorbij, maar het project staat nog niet in nazorg.', voorbij)
 
   for (const rol of ['po', 'pm'] as const) {
-    const zonder = lopend.filter(p => faseInfo(p.fase).rol === rol && !p[rol])
+    const zonder = lopend.filter(p => faseInfo(p.fase).rollen.includes(rol) && !p[rol])
     lijst('ontbreekt', `Nog geen ${ROLLEN[rol].naam.toLowerCase()}: ${zonder.length} ${zonder.length === 1 ? 'project' : 'projecten'}.`, zonder)
   }
 

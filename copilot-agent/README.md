@@ -50,7 +50,7 @@ Na Save geeft het portaal een **OAuth client registration ID**. Microsoft gebrui
 npm run copilot:pakket -- --oauth-id=<OAuth client registration ID>
 ```
 
-Dat geeft `copilot-agent/dist/projectkaart-copilot-1.0.0.zip` (niet in git).
+Dat geeft `copilot-agent/dist/projectkaart-copilot-1.0.1.zip` (niet in git).
 
 **5. Uploaden door een beheerder van Microsoft 365:** Microsoft 365-beheercentrum → Agents (Alle agents / Uploaden van
 een aangepaste agent), of Teams-beheercentrum → Teams-apps → Apps beheren → Uploaden. Beschikbaar maken voor iedereen
@@ -62,7 +62,7 @@ Toestaan. Daarna blijft het werken zolang het gebruikt wordt (30 dagen zonder ge
 
 ## Een nieuwe versie
 
-Instructies of voorbeeldvragen aangepast: verhoog `version` in `manifest.json` (bijvoorbeeld 1.0.1), maak het pakket
+Instructies of voorbeeldvragen aangepast: verhoog `version` in `manifest.json` (bijvoorbeeld 1.0.2), maak het pakket
 opnieuw (stap 4, hetzelfde ID) en laat het opnieuw uploaden. Nieuwe tools in de Projectkaart zelf hebben geen nieuw
 pakket nodig.
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Project, Taak, Uitzondering } from '~/lib/types'
-import { MENSEN } from '~/lib/fasen'
+import { MENSEN, ROLLEN } from '~/lib/fasen'
 import { kansGroep, leadsVan, maakSlug, SLAGINGSKANSEN } from '~/lib/leads'
 import { vandaag } from '~/lib/datum'
 
@@ -82,7 +82,7 @@ async function maakLead() {
         <span class="tab nu">Nieuwe lead</span>
         <label><span class="label">Projectnaam</span><input v-model="nieuw.naam" class="veld" required minlength="2" placeholder="Bijvoorbeeld Gezondheidscentrum De Brink"></label>
         <label><span class="label">Projectnummer</span><input v-model="nieuw.nummer" class="veld" placeholder="Uit AFAS, als het er al is"></label>
-        <label><span class="label">Accountmanager</span>
+        <label><span class="label">{{ ROLLEN.am.naam }}</span>
           <select v-model="nieuw.am" class="veld"><option value="">nog niet gekozen</option><option v-for="m in MENSEN.am" :key="m" :value="m">{{ m }}</option></select>
         </label>
         <label><span class="label">Slagingskans</span>

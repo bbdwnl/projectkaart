@@ -14,7 +14,7 @@ interface DatumKnop { veld: keyof ProjectDatums, naam: string, kort: string, waa
 interface Stop {
   id: Fase
   naam: string
-  rol: Rol
+  rollen: Rol[]
   wat: string
   kleur: string
   stand: 'af' | 'nu' | 'straks'
@@ -59,12 +59,6 @@ onMounted(async () => {
 
 <template>
   <div class="tijdlijn gecombineerd" :class="{ klaar: getekend }">
-    <div v-if="w.flow" class="banden">
-      <div class="band" style="grid-column:1/3"><b>AM</b> · accountmanager</div>
-      <div class="band"><b>PO</b> · projectontwikkelaar</div>
-      <div class="band" style="grid-column:4/6"><b>PM</b> · projectmanager</div>
-    </div>
-
     <div v-if="w.tijdlijn" class="spoor">
       <div class="lijn"><i :style="{ transform: `scaleX(${getekend ? voortgang : 0})` }" /></div>
       <div v-for="(f, i) in stops" :key="f.id" class="stop">
@@ -88,7 +82,7 @@ onMounted(async () => {
       <div v-for="f in stops" :key="f.id" class="fase" :class="f.stand">
         <div v-if="w.flow" class="kaart til">
           <StatusTab :licht="f.stand === 'af' ? 'klaar' : f.stand === 'nu' ? 'nu' : 'later'" :woord="f.stand === 'af' ? 'Afgerond' : f.stand === 'nu' ? 'Nu' : 'Straks'" />
-          <span class="rol">{{ ROLLEN[f.rol].kort }}</span>
+          <span class="rollen"><span v-for="r in f.rollen" :key="r" class="rol" :title="ROLLEN[r].naam">{{ ROLLEN[r].kort }}</span></span>
           <h3><i class="fase-stip" :style="{ background: f.kleur }" aria-hidden="true"/>{{ f.naam }}</h3>
           <p>{{ f.wat }}</p>
         </div>

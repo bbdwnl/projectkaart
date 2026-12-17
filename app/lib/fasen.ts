@@ -7,7 +7,8 @@ import type { Discipline, Fase, ProjectDatums, Rol, Soort, Subfase, Werkweek } f
 export interface FaseInfo {
   id: Fase
   naam: string
-  rol: Rol
+  /** Wie in deze fase verantwoordelijk is; in ontwikkeling twee rollen samen (beslissing 67). */
+  rollen: Rol[]
   wat: string
   /** Eigen kleur, onder Instellingen aan te passen (hex). Uitvoering groen, nazorg rood. */
   kleur: string
@@ -15,11 +16,11 @@ export interface FaseInfo {
 
 /** De procesflow van BBDW, van lead tot nazorg (uit het prototype). */
 export const FASEN: FaseInfo[] = reactive<FaseInfo[]>([
-  { id: 'lead', naam: 'Lead', rol: 'am', wat: 'Kans in beeld', kleur: '#6b6b6b' },
-  { id: 'haalbaarheid', naam: 'Haalbaarheid', rol: 'am', wat: 'SO / VO', kleur: '#6ba4b8' },
-  { id: 'ontwikkeling', naam: 'Ontwikkeling', rol: 'po', wat: 'Voorbereiding & inkoop', kleur: '#d6a461' },
-  { id: 'uitvoering', naam: 'Uitvoering', rol: 'pm', wat: 'Bouwvoorbereiding, casco & afbouw', kleur: '#4caf50' },
-  { id: 'nazorg', naam: 'Nazorg', rol: 'pm', wat: 'Actielijst tot afronding', kleur: '#e53935' },
+  { id: 'lead', naam: 'Lead', rollen: ['am'], wat: 'Kans in beeld', kleur: '#6b6b6b' },
+  { id: 'haalbaarheid', naam: 'Haalbaarheid', rollen: ['am'], wat: 'SO / VO', kleur: '#6ba4b8' },
+  { id: 'ontwikkeling', naam: 'Ontwikkeling', rollen: ['po', 'pm'], wat: 'Voorbereiding & inkoop', kleur: '#d6a461' },
+  { id: 'uitvoering', naam: 'Uitvoering', rollen: ['pm'], wat: 'Bouwvoorbereiding, casco & afbouw', kleur: '#4caf50' },
+  { id: 'nazorg', naam: 'Nazorg', rollen: ['pm'], wat: 'Actielijst tot afronding', kleur: '#e53935' },
 ])
 
 export const faseInfo = (f: Fase): FaseInfo => FASEN.find(x => x.id === f)!
@@ -27,12 +28,15 @@ export const faseInfo = (f: Fase): FaseInfo => FASEN.find(x => x.id === f)!
 export const faseKleur = (f: Fase): string => faseInfo(f).kleur
 export const faseIndex = (f: Fase): number => FASEN.findIndex(x => x.id === f)
 
+/** De codes zijn de kolommen in de database en blijven: am is de adviseur, pm de projectleider (beslissing 67). */
 export const ROLLEN: Record<Rol, { kort: string, naam: string }> = reactive({
-  am: { kort: 'AM', naam: 'Accountmanager' },
+  am: { kort: 'ADV', naam: 'Adviseur' },
   po: { kort: 'PO', naam: 'Projectontwikkelaar' },
-  pm: { kort: 'PM', naam: 'Projectmanager' },
+  pm: { kort: 'PL', naam: 'Projectleider' },
   opzichter: { kort: 'Opzichter', naam: 'Opzichter' },
 })
+/** De rollen van een fase, kort: 'ADV', of 'PO + PL'. */
+export const rollenKort = (f: Fase): string => faseInfo(f).rollen.map(r => ROLLEN[r].kort).join(' + ')
 
 /** Wie welke rol kan hebben (standaard: de mensen uit het prototype). */
 export const MENSEN: Record<Rol, string[]> = reactive({

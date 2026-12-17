@@ -3,29 +3,35 @@ import { faseInfo, ROLLEN, SUBFASEN } from './fasen'
 import { ORDE, samen, takenVan, telling, volgendeMijlpaal, type Mijlpaal } from './stoplicht'
 
 // Het overzicht Projecten (vier kolommen, van haalbaarheid tot nazorg): per project een kaartje met het nummer, de naam,
-// de kleurenbalk van de taken in de huidige fase en de voornaam van wie in die fase verantwoordelijk is.
+// de kleurenbalk van de taken in de huidige fase en de voornaam van wie in die fase verantwoordelijk is of zijn.
 
 /** De kolommen op Projecten. Leads staan onder Acquisitie. */
 export const KOLOMMEN: Fase[] = ['haalbaarheid', 'ontwikkeling', 'uitvoering', 'nazorg']
+
+/** Een rol die in de fase van het project verantwoordelijk is, met alleen de voornaam (null: nog niemand gekozen). */
+export interface Verantwoordelijke { rol: Rol, wie: string | null }
 
 export interface Kaartje {
   p: Project
   t: Record<Licht, number>
   licht: Licht
-  /** De rol die in deze fase verantwoordelijk is: AM, PO of PM. */
-  rol: Rol
-  /** Alleen de voornaam, of null als er nog niemand is gekozen. */
-  wie: string | null
+  /** Wie in deze fase verantwoordelijk is; in ontwikkeling de projectontwikkelaar en de projectleider samen. */
+  wie: Verantwoordelijke[]
 }
 
 export const voornaam = (naam: string | null | undefined) => naam?.trim().split(/\s+/)[0] || null
+export const verantwoordelijken = (p: Project): Verantwoordelijke[] => faseInfo(p.fase).rollen.map(rol => ({ rol, wie: voornaam(p[rol]) }))
+/** Om op te filteren: wie er verantwoordelijk zijn, elke naam één keer; 'geen' als er nog helemaal niemand is gekozen. */
+export function namenBij(wie: Verantwoordelijke[]): string[] {
+  const namen = [...new Set(wie.flatMap(v => v.wie ?? []))]
+  return namen.length ? namen : ['geen']
+}
 
 /** Het dringendste eerst: te laat, dan let op; daarbinnen de meeste taken te laat en de eerstvolgende mijlpaal. */
 export function kaartjesVan(projecten: Project[], taken: Taak[], catalogus: Uitzondering[], nu: Date): Kaartje[] {
   return projecten.map((p) => {
     const regels = takenVan(p.fase, p, taken.filter(t => t.project_id === p.id), catalogus, nu)
-    const rol = faseInfo(p.fase).rol
-    return { p, t: telling(regels), licht: samen(regels.map(r => r.b.licht)), rol, wie: voornaam(p[rol]), dagen: volgendeMijlpaal(p, nu)?.dagen ?? 1e6 }
+    return { p, t: telling(regels), licht: samen(regels.map(r => r.b.licht)), wie: verantwoordelijken(p), dagen: volgendeMijlpaal(p, nu)?.dagen ?? 1e6 }
   })
     .sort((a, b) => ORDE[a.licht] - ORDE[b.licht] || b.t.telaat - a.t.telaat || b.t.letop - a.t.letop || a.dagen - b.dagen || a.p.naam.localeCompare(b.p.naam, 'nl'))
     .map(({ dagen: _, ...k }) => k)
@@ -68,7 +74,7 @@ export function sorteerKaartjes(kaartjes: Kaartje[], op: Sortering): Kaartje[] {
 }
 
 /** Filter op wie verantwoordelijk is: een voornaam, 'geen' (nog niemand gekozen) of 'alle'. */
-export const pastWie = (k: Kaartje, wie: string) => wie === 'alle' || (k.wie ?? 'geen') === wie
+export const pastWie = (k: { wie: Verantwoordelijke[] }, wie: string) => wie === 'alle' || namenBij(k.wie).includes(wie)
 
 /** Filter op projectleider of opzichter: een voornaam, 'geen' of 'alle'. */
 export const pastPersoon = (naam: string | null | undefined, filter: string) => filter === 'alle' || (voornaam(naam) ?? 'geen') === filter
@@ -84,18 +90,18 @@ export function namenVan(kaartjes: Kaartje[], veld: 'pm' | 'opzichter', gekozen:
 }
 
 /** De mensen om op te filteren, op naam, met hoeveel projecten; "zonder" achteraan. De gekozen naam staat er altijd bij. */
-export function personen(kaartjes: Kaartje[], gekozen: string): { id: string, aantal: number }[] {
-  const namen = new Set(kaartjes.map(k => k.wie ?? 'geen'))
+export function personen(kaartjes: { wie: Verantwoordelijke[] }[], gekozen: string): { id: string, aantal: number }[] {
+  const namen = new Set(kaartjes.flatMap(k => namenBij(k.wie)))
   if (gekozen !== 'alle') namen.add(gekozen)
   return [...namen]
     .sort((a, b) => Number(a === 'geen') - Number(b === 'geen') || a.localeCompare(b, 'nl'))
-    .map(id => ({ id, aantal: kaartjes.filter(k => (k.wie ?? 'geen') === id).length }))
+    .map(id => ({ id, aantal: kaartjes.filter(k => pastWie(k, id)).length }))
 }
 
 /** Zoeken op naam, projectnummer, plaats of wie verantwoordelijk is. */
 export function vindt(k: Kaartje, zoek: string): boolean {
   const z = zoek.trim().toLowerCase()
-  return !z || [k.p.naam, k.p.nummer, k.p.plaats, k.wie].filter(Boolean).join(' ').toLowerCase().includes(z)
+  return !z || [k.p.naam, k.p.nummer, k.p.plaats, ...k.wie.map(v => v.wie)].filter(Boolean).join(' ').toLowerCase().includes(z)
 }
 
 /** De kleurenbalk in woorden: voor de tooltip en voor schermlezers (een stand nooit alleen als kleur). */
@@ -108,7 +114,7 @@ export function balkTekst(t: Record<Licht, number>): string {
 export interface KaartjeInfo {
   /** Plaats en, in haalbaarheid, de subfase. Leeg als die er geen van beide zijn. */
   waar: string
-  /** Wie verantwoordelijk is, en ook de PM en de opzichter als die er zijn: alleen de voornaam. */
+  /** Wie verantwoordelijk is, en ook de projectleider en de opzichter als die er zijn: alleen de voornaam. */
   mensen: { rol: string, naam: string }[]
   mijlpaal: Mijlpaal | null
   /** Taken in deze fase die meetellen (zonder n.v.t.). */
@@ -118,7 +124,7 @@ export interface KaartjeInfo {
 export function kaartjeInfo(k: Kaartje, nu: Date): KaartjeInfo {
   const p = k.p
   const subfase = p.fase === 'haalbaarheid' ? SUBFASEN.find(s => s.id === p.subfase)?.naam : null
-  const rollen = [k.rol, ...(['pm', 'opzichter'] as const).filter(r => r !== k.rol)]
+  const rollen = [...new Set<Rol>([...k.wie.map(v => v.rol), 'pm', 'opzichter'])]
   return {
     waar: [p.plaats, subfase].filter(Boolean).join(' · '),
     mensen: rollen.flatMap(r => { const naam = voornaam(p[r]); return naam ? [{ rol: ROLLEN[r].kort, naam }] : [] }),

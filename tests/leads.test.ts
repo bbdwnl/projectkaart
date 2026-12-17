@@ -53,7 +53,7 @@ describe('filteren', () => {
     expect(namen({ zoek: 'p26014' })).toEqual(['De Brink'])
     expect(namen({ zoek: 'ANKER' })).toEqual(['Het Anker'])
   })
-  it('filtert op accountmanager, ook op leads zonder', () => {
+  it('filtert op adviseur, ook op leads zonder', () => {
     expect(namen({ am: 'Peter' })).toEqual(['Het Anker'])
     expect(namen({ am: 'geen' })).toEqual(['Molenwijk'])
   })

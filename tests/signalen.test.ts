@@ -30,9 +30,12 @@ describe('aandachtspunten in de planning', () => {
     const t = teksten([
       project({ naam: 'Klaar', fase: 'uitvoering', datum_afbouw: '2026-03-01', datum_oplevering: '2026-09-01' }),
       project({ naam: 'Niemand', po: null, datum_inkoop: '2027-01-01' }),
+      project({ naam: 'Zonder projectleider', pm: null, datum_inkoop: '2027-01-01' }),
     ])
     expect(t).toContain('Oplevering is voorbij, maar het project staat nog niet in nazorg.')
     expect(t).toContain('Nog geen projectontwikkelaar: 1 project.')
+    // In ontwikkeling horen er een projectontwikkelaar en een projectleider te zijn (beslissing 67).
+    expect(t).toContain('Nog geen projectleider: 1 project.')
   })
 
   it('ziet veel starts afbouw op dezelfde dag, vanaf drie', () => {

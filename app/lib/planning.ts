@@ -1,7 +1,7 @@
-import type { Fase, Project, Rol } from './types'
-import { DATUMVELDEN, faseInfo } from './fasen'
+import type { Fase, Project } from './types'
+import { DATUMVELDEN } from './fasen'
 import { naarDatum, plusDagen } from './datum'
-import { voornaam } from './overzicht'
+import { namenBij, verantwoordelijken, voornaam } from './overzicht'
 
 // Het planningsoverzicht van Projecten: per project een balk in de tijd, per verantwoordelijke onder elkaar, en
 // bovenaan per maand hoeveel projecten er lopen. Elke balk volgt de harde datums van het project, in haalbaarheid net
@@ -17,9 +17,8 @@ export type Stap = 0 | 1 | 2
 export interface Segment { van: Date, tot: Date, stap: Stap, naam: string, open?: boolean }
 export interface PlanRegel {
   p: Project
-  rol: Rol
-  /** Voornaam van wie in deze fase verantwoordelijk is (of van de buddy), of null. */
-  wie: string | null
+  /** Voornaam van wie in deze fase verantwoordelijk is (of van de buddy), of 'geen'. */
+  wie: string
   /** De regel van de buddy: licht in beeld, telt niet mee. */
   buddy?: boolean
   segmenten: Segment[]
@@ -62,15 +61,20 @@ export function segmentenVan(p: Project): Segment[] {
   return metOpenAfbouw(tussen(pts), pts)
 }
 
+/** Per project een regel voor elke verantwoordelijke (in ontwikkeling twee), en een voor de buddy als die een ander is. */
 export function planRegels(projecten: Project[]): PlanRegel[] {
   return projecten.flatMap((p) => {
     if (!PLANFASEN.includes(p.fase)) return []
-    const rol = faseInfo(p.fase).rol
-    const r: PlanRegel = { p, rol, wie: voornaam(p[rol]), segmenten: segmentenVan(p) }
+    const segmenten = segmentenVan(p)
+    const namen = namenBij(verantwoordelijken(p))
+    const regels: PlanRegel[] = namen.map(wie => ({ p, wie, segmenten }))
     const buddy = voornaam(p.buddy)
-    return buddy && buddy !== r.wie ? [r, { ...r, wie: buddy, buddy: true }] : [r]
+    return buddy && !namen.includes(buddy) ? [...regels, { p, wie: buddy, buddy: true, segmenten }] : regels
   })
 }
+
+/** Hoeveel projecten dit zijn: een project met twee verantwoordelijken telt één keer, een buddy telt niet mee. */
+export const aantalProjecten = (regels: PlanRegel[]) => new Set(regels.filter(r => !r.buddy).map(r => r.p.id)).size
 
 /**
  * Van wanneer tot wanneer een project loopt: van zijn eerste datum tot de oplevering. tot null: nog geen opleverdatum,
@@ -117,6 +121,6 @@ export function tijdas(regels: PlanRegel[], nu: Date): Tijdas {
 export function bezetting(regels: PlanRegel[], maanden: Date[]): { maand: Date, lopend: number }[] {
   return maanden.map((m) => {
     const volgend = maand(m.getFullYear(), m.getMonth() + 1)
-    return { maand: m, lopend: regels.filter(r => !r.buddy && r.segmenten.some(s => s.van < volgend && s.tot > m)).length }
+    return { maand: m, lopend: aantalProjecten(regels.filter(r => r.segmenten.some(s => s.van < volgend && s.tot > m))) }
   })
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { FASEN, faseInfo, MENSEN, ROLLEN, SUBFASEN } from '~/lib/fasen'
 import { isAfgehandeld } from '~/lib/overzicht'
-import type { Fase, Subfase } from '~/lib/types'
+import type { Fase, Rol, Subfase } from '~/lib/types'
 
 const emit = defineEmits<{ lamp: [licht: 'telaat' | 'letop' | 'klaar'], planning: [] }>()
 const { project, zin, wijzigProject } = useKaart()
@@ -10,17 +10,18 @@ const { gebruiker } = useGebruiker()
 /** Alleen het MT wisselt de fase (beslissing 49); de database dwingt het ook af. */
 const magFase = computed(() => !!gebruiker.value?.isMt)
 
-const rol = computed(() => faseInfo(project.value!.fase).rol)
-const eigenaar = computed(() => project.value?.[rol.value] ?? null)
 const label = computed(() => [project.value?.nummer, project.value?.plaats].filter(Boolean).join(' · '))
 /** Alleen een link naar http(s), zoals onder Details: een ander adres (javascript:) wordt geen link. */
 const sharepoint = computed(() => (/^https?:\/\//i.test(project.value?.sharepoint_url ?? '') ? project.value!.sharepoint_url! : null))
 
-/** Wie de rol van deze fase kan hebben; ook iemand die er nu staat maar niet in de lijst. */
-const keuzes = computed(() => [...new Set([...MENSEN[rol.value], ...(eigenaar.value ? [eigenaar.value] : [])])])
-function kiesEigenaar(e: Event) {
+/** Wie er in deze fase verantwoordelijk zijn, met wie het kan zijn; ook iemand die er nu staat maar niet in de lijst. */
+const eigenaren = computed(() => faseInfo(project.value!.fase).rollen.map((rol) => {
+  const naam = project.value![rol]
+  return { rol, naam, keuzes: [...new Set([...MENSEN[rol], ...(naam ? [naam] : [])])] }
+}))
+function kiesEigenaar(rol: Rol, e: Event) {
   const naam = (e.target as HTMLSelectElement).value || null
-  wijzigProject({ [rol.value]: naam }, naam ? `${ROLLEN[rol.value].kort}: ${naam}` : `${ROLLEN[rol.value].kort} weggehaald`)
+  wijzigProject({ [rol]: naam }, naam ? `${ROLLEN[rol].naam}: ${naam}` : `${ROLLEN[rol].naam} weggehaald`)
 }
 
 function kiesSubfase(e: Event) {
@@ -66,10 +67,10 @@ function kiesFase(e: Event) {
           <option v-for="s in SUBFASEN" :key="s.id" :value="s.id">{{ s.naam }}</option>
         </select>
       </label>
-      <label class="chip" :class="{ leeg: !eigenaar }"><span class="label">{{ ROLLEN[rol].kort }}</span>
-        <select :value="eigenaar ?? ''" :aria-label="ROLLEN[rol].naam" @change="kiesEigenaar">
+      <label v-for="x in eigenaren" :key="x.rol" class="chip" :class="{ leeg: !x.naam }"><span class="label">{{ ROLLEN[x.rol].naam }}</span>
+        <select :value="x.naam ?? ''" :aria-label="ROLLEN[x.rol].naam" @change="e => kiesEigenaar(x.rol, e)">
           <option value="">nog niet gekozen</option>
-          <option v-for="m in keuzes" :key="m" :value="m">{{ m }}</option>
+          <option v-for="m in x.keuzes" :key="m" :value="m">{{ m }}</option>
         </select>
       </label>
       <a v-if="sharepoint" class="chip" :href="sharepoint" target="_blank" rel="noopener"><b>Projectmap in SharePoint ↗</b></a>

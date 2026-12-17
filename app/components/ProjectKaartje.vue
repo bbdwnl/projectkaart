@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { Kaartje } from '~/lib/overzicht'
 import { balkTekst, dagenKort, isAfgehandeld, kaartjeInfo } from '~/lib/overzicht'
-import { ROLLEN } from '~/lib/fasen'
+import { ROLLEN, rollenKort } from '~/lib/fasen'
 import { fmt, naarDatum, vandaag } from '~/lib/datum'
 
 // Een project in een overzicht: alleen het nummer, de naam, de kleurenbalk van de taken en wie verantwoordelijk is
 // (als chip, zoals op de kaart zelf; een stippelrand als er nog niemand is gekozen).
 // De balk zegt zijn stand in woorden in de tooltip en voor schermlezers.
-// In de weergave Zakelijk (beslissing 45) een compacte versie met meer per regel: plaats en subfase, ook PM en
+// In ontwikkeling zijn dat er twee, de projectontwikkelaar en de projectleider (beslissing 67).
+// In de weergave Zakelijk (beslissing 45) een compacte versie met meer per regel: plaats en subfase, ook projectleider en
 // opzichter, de taken in getallen en de volgende mijlpaal van de fase.
 // Alle kaartjes zijn even hoog: elke regel heeft een vaste plek, ook als hij leeg is, en een lange naam wordt
 // afgekapt (de hele naam staat in de tooltip).
@@ -32,7 +33,7 @@ const info = computed(() => (zakelijk.value ? kaartjeInfo(props.k, vandaag()) : 
     <span class="zk-regel zk-mensen">
       <span v-if="info.waar" class="zk-waar">{{ info.waar }}</span>
       <template v-if="info.mensen.length"><span v-for="m in info.mensen" :key="m.rol"><small>{{ m.rol }}</small> {{ m.naam }}</span></template>
-      <span v-else class="zk-leeg">{{ ROLLEN[k.rol].kort }} nog niet gekozen</span>
+      <span v-else class="zk-leeg">{{ rollenKort(k.p.fase) }} nog niet gekozen</span>
     </span>
     <span class="mini-balk" role="img" :aria-label="balkTekst(k.t)" :title="balkTekst(k.t)">
       <span class="seg-telaat" :style="{ flexGrow: k.t.telaat }" /><span class="seg-letop" :style="{ flexGrow: k.t.letop }" />
@@ -59,8 +60,10 @@ const info = computed(() => (zakelijk.value ? kaartjeInfo(props.k, vandaag()) : 
       <span class="seg-telaat" :style="{ flexGrow: k.t.telaat }" /><span class="seg-letop" :style="{ flexGrow: k.t.letop }" />
       <span class="seg-klaar" :style="{ flexGrow: k.t.klaar }" /><span class="seg-open" :style="{ flexGrow: k.t.open }" />
     </span>
-    <span class="chip wie" :class="{ leeg: !k.wie }" :title="ROLLEN[k.rol].naam">
-      <span class="label">{{ ROLLEN[k.rol].kort }}</span><b v-if="k.wie">{{ k.wie }}</b><template v-else>nog niet gekozen</template>
+    <span class="kaartje-wie">
+      <span v-for="v in k.wie" :key="v.rol" class="chip wie" :class="{ leeg: !v.wie }" :title="`${ROLLEN[v.rol].naam}: ${v.wie ?? 'nog niet gekozen'}`">
+        <span class="label">{{ ROLLEN[v.rol].kort }}</span><b v-if="v.wie">{{ v.wie }}</b><template v-else>{{ k.wie.length > 1 ? 'nog geen' : 'nog niet gekozen' }}</template>
+      </span>
     </span>
     <p v-if="datum" class="kaartje-datum klein">{{ datum.naam }}: {{ datum.waarde ? fmt(naarDatum(datum.waarde)) : 'geen datum' }}</p>
     <p class="kaartje-telling klein">

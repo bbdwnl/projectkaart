@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import projecten from '~/data/projecten.json'
 import { maakDemoGegevens } from './voorbeeldgegevens'
 import { leegProject } from '~/lib/leads'
-import { meeting, pastBij, VOORUIT_DAGEN } from '~/lib/maandmeeting'
+import { meeting, VOORUIT_DAGEN } from '~/lib/maandmeeting'
+import { pastWie } from '~/lib/overzicht'
 import { ORDE } from '~/lib/stoplicht'
 import type { Actie, Controlepunt } from '~/lib/types'
 
@@ -29,7 +30,7 @@ describe('maand meeting', () => {
     const punt = { id: 'c1', project_id: 'p1', opgelost: false } as Controlepunt
     const m = meeting([p], [], [], [actie], [punt], nu)
     const r = m.fasen.find(f => f.fase === 'uitvoering')!.afwijkend[0]!
-    expect(r.wie).toBe('Carlo')
+    expect(r.wie).toEqual([{ rol: 'pm', wie: 'Carlo' }])
     expect(r.licht).toBe('telaat')
     expect(r.afwijkingen.map(a => a.tekst)).toEqual(expect.arrayContaining([
       '1 actie uit het overleg te laat',
@@ -56,8 +57,8 @@ describe('maand meeting', () => {
     const p = leegProject({ id: 'p4', slug: 'x', naam: 'X', fase: 'ontwikkeling', po: null })
     const r = meeting([p], [], [], [], [], nu).fasen.find(f => f.fase === 'ontwikkeling')!
     const rij = [...r.afwijkend, ...r.opSchema][0]!
-    expect(pastBij(rij, 'geen')).toBe(true)
-    expect(pastBij(rij, 'Benno')).toBe(false)
-    expect(pastBij(rij, 'alle')).toBe(true)
+    expect(pastWie(rij, 'geen')).toBe(true)
+    expect(pastWie(rij, 'Benno')).toBe(false)
+    expect(pastWie(rij, 'alle')).toBe(true)
   })
 })

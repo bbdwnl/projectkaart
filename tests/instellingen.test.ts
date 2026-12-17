@@ -26,11 +26,19 @@ describe('instellingen', () => {
     expect(EIGENAREN).toEqual(['Anna'])
     expect(statusNaam('niet_gestart')).toBe('Nog niet begonnen')
     expect(STATUSSEN.find(s => s.id === 'loopt')!.naam).toBe('Loopt')
-    expect(faseInfo('lead')).toMatchObject({ naam: 'Kans', wat: 'Kans in beeld', rol: 'am' })
+    expect(faseInfo('lead')).toMatchObject({ naam: 'Kans', wat: 'Kans in beeld', rollen: ['am'] })
     expect(SOORTEN.map(s => s.id)).toEqual(['tk', 'huur'])
     pasToe([])
     expect(MENSEN.pm).toEqual(standaard().mensen.rollen.pm)
     expect(FASEN[0]!.naam).toBe('Lead')
+  })
+
+  it('leest de oude namen Accountmanager en Projectmanager als Adviseur en Projectleider; een eigen naam blijft', () => {
+    const rollen = { am: { kort: 'AM', naam: 'Accountmanager' }, po: { kort: 'PO', naam: 'Ontwikkelaar' }, pm: { kort: 'PM', naam: 'projectmanager' }, opzichter: { kort: 'OPZ', naam: 'Opzichter' } }
+    expect(lees('labels', { rollen }).rollen).toEqual({
+      am: { kort: 'ADV', naam: 'Adviseur' }, po: { kort: 'PO', naam: 'Ontwikkelaar' }, pm: { kort: 'PL', naam: 'Projectleider' }, opzichter: { kort: 'OPZ', naam: 'Opzichter' },
+    })
+    expect(lees('labels', { rollen: { am: { kort: 'AV', naam: 'Adviseur zorg' } } }).rollen.am).toEqual({ kort: 'AV', naam: 'Adviseur zorg' })
   })
 
   it('maakt namen schoon: getrimd, zonder dubbele en lege', () => {

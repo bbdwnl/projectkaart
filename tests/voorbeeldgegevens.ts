@@ -82,7 +82,7 @@ const HAALBAARHEID: [string, string, string | null, string, number, number][] = 
 /**
  * De planning per project in haalbaarheid, in dagen: start casco vanaf vandaag, start afbouw na de casco, oplevering
  * na de afbouw. Vanaf vandaag gerekend, zodat de bouw altijd samenvalt met de afbouw van de lopende projecten.
- * Ook wie de accountmanager is (de twee uit het prototype hebben er in het prototype nog geen).
+ * Ook wie de adviseur is (de twee uit het prototype hebben er in het prototype nog geen).
  */
 const PLANNING: Record<string, [am: string, casco: number, afbouw: number, oplevering: number]> = {
   'p14041-mijdrecht': ['Jeroen', 120, 150, 130],

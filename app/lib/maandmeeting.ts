@@ -1,8 +1,8 @@
-import type { Actie, Controlepunt, Fase, Licht, Project, Rol, Taak, Uitzondering } from './types'
-import { DATUMVELDEN, FASEN, faseInfo } from './fasen'
+import type { Actie, Controlepunt, Fase, Licht, Project, Taak, Uitzondering } from './types'
+import { DATUMVELDEN, FASEN } from './fasen'
 import { ORDE, takenVan } from './stoplicht'
 import { signalen, SOORTEN as SIGNAAL } from './signalen'
-import { isAfgehandeld, voornaam } from './overzicht'
+import { isAfgehandeld, verantwoordelijken, type Verantwoordelijke } from './overzicht'
 import { dagenTussen, naarDatum, plusDagen } from './datum'
 
 // De maandelijkse meeting (uit de offerte, fase C): de fase-eigenaren bekijken met de bedrijfsleider welke werken
@@ -13,14 +13,13 @@ export interface Afwijking { licht: Licht, tekst: string }
 
 export interface MeetingRij {
   p: Project
-  rol: Rol
-  /** De voornaam van wie in deze fase verantwoordelijk is, of null. */
-  wie: string | null
+  /** Wie in deze fase verantwoordelijk is. */
+  wie: Verantwoordelijke[]
   licht: Licht
   afwijkingen: Afwijking[]
 }
 
-export interface MeetingFase { fase: Fase, naam: string, rol: Rol, afwijkend: MeetingRij[], opSchema: MeetingRij[] }
+export interface MeetingFase { fase: Fase, naam: string, afwijkend: MeetingRij[], opSchema: MeetingRij[] }
 export interface MeetingMijlpaal { p: Project, naam: string, datum: Date, dagen: number }
 
 /** Tot de volgende meeting: vijf weken vooruit. */
@@ -37,7 +36,7 @@ export function meeting(
   for (const s of signalen(mee, nu)) {
     for (const p of s.projecten) {
       const a = perProject.get(p.slug) ?? []
-      // "Nog geen projectmanager: 3 projecten." wordt bij elk project "Nog geen projectmanager."
+      // "Nog geen projectleider: 3 projecten." wordt bij elk project "Nog geen projectleider."
       const tekst = s.tekst.replace(/: \d+ (project|projecten)\.$/, '.')
       a.push({ licht: SIGNAAL[s.soort].licht === 'open' ? 'letop' : SIGNAAL[s.soort].licht, tekst })
       perProject.set(p.slug, a)
@@ -45,7 +44,6 @@ export function meeting(
   }
 
   const rij = (p: Project): MeetingRij => {
-    const rol = faseInfo(p.fase).rol
     const regels = takenVan(p.fase, p, taken.filter(t => t.project_id === p.id), catalogus, nu)
     const af: Afwijking[] = []
     const laat = regels.filter(r => r.b.licht === 'telaat')
@@ -59,14 +57,14 @@ export function meeting(
     if (puntenOpen.length) af.push({ licht: 'letop', tekst: `${aantal(puntenOpen.length, 'aandachtspunt', 'aandachtspunten')} open bij Controle` })
     af.push(...(perProject.get(p.slug) ?? []))
     const licht = af.length ? af.reduce<Licht>((l, a) => (ORDE[a.licht] < ORDE[l] ? a.licht : l), 'letop') : 'klaar'
-    return { p, rol, wie: voornaam(p[rol]), licht, afwijkingen: af.sort((a, b) => ORDE[a.licht] - ORDE[b.licht]) }
+    return { p, wie: verantwoordelijken(p), licht, afwijkingen: af.sort((a, b) => ORDE[a.licht] - ORDE[b.licht]) }
   }
 
   const ernst = (r: MeetingRij) => r.afwijkingen.reduce((n, a) => n + (a.licht === 'telaat' ? 100 : 1), 0)
   const fasen = FASEN.map((f) => {
     const rijen = mee.filter(p => p.fase === f.id).map(rij)
     return {
-      fase: f.id, naam: f.naam, rol: f.rol,
+      fase: f.id, naam: f.naam,
       afwijkend: rijen.filter(r => r.afwijkingen.length)
         .sort((a, b) => ORDE[a.licht] - ORDE[b.licht] || ernst(b) - ernst(a) || a.p.naam.localeCompare(b.p.naam, 'nl')),
       opSchema: rijen.filter(r => !r.afwijkingen.length).sort((a, b) => a.p.naam.localeCompare(b.p.naam, 'nl')),
@@ -85,6 +83,3 @@ export function meeting(
   mijlpalen.sort((a, b) => a.datum.getTime() - b.datum.getTime() || a.p.naam.localeCompare(b.p.naam, 'nl'))
   return { fasen, mijlpalen }
 }
-
-/** Filter op wie verantwoordelijk is: een voornaam, 'geen' of 'alle'. */
-export const pastBij = (r: MeetingRij, wie: string) => wie === 'alle' || (r.wie ?? 'geen') === wie

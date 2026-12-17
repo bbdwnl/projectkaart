@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Licht, Project } from '~/lib/types'
-import { SOORTEN, SUBFASEN } from '~/lib/fasen'
+import { ROLLEN, SOORTEN, SUBFASEN } from '~/lib/fasen'
 import {
   AFLOPEND, amVan, GEEN_FILTER, kansGroep, KANSGROEPEN, leesQuery, naarQuery, past, sorteer,
   type Lead, type LeadFilter, type LeadKolom, type LijstFase,
@@ -54,7 +54,7 @@ const ams = computed(() => {
   if (filter.am !== 'alle') namen.add(filter.am)
   return [...namen]
     .sort((a, b) => Number(a === 'geen') - Number(b === 'geen') || a.localeCompare(b, 'nl'))
-    .map(id => ({ id, naam: id === 'geen' ? 'Zonder AM' : id, aantal: basis.filter(l => amVan(l) === id).length }))
+    .map(id => ({ id, naam: id === 'geen' ? `Zonder ${ROLLEN.am.naam.toLowerCase()}` : id, aantal: basis.filter(l => amVan(l) === id).length }))
 })
 const kansen = computed(() => {
   const basis = zonder('kans')
@@ -79,7 +79,7 @@ const kansTekst = (p: Project) => p.slagingskans === null ? 'Kans onbekend' : `$
 const subfase = (p: Project) => SUBFASEN.find(s => s.id === p.subfase)?.naam ?? null
 const onder = (l: Lead) => [isLead.value ? null : subfase(l.p), l.p.plaats || 'Nog geen plaats', l.p.buddy && `buddy ${l.p.buddy}`, overdracht(l)].filter(Boolean).join(' · ')
 const mobiel = (l: Lead) => [
-  l.p.nummer, kansTekst(l.p), l.p.am ?? 'Zonder AM', l.laatst && geleden(l.laatst, nu),
+  l.p.nummer, kansTekst(l.p), l.p.am ?? `Zonder ${ROLLEN.am.naam.toLowerCase()}`, l.laatst && geleden(l.laatst, nu),
 ].filter(Boolean).join(' · ')
 </script>
 
@@ -87,8 +87,8 @@ const mobiel = (l: Lead) => [
   <div>
     <div class="filters leadfilters">
       <div class="filtergroep">
-        <span class="label">Accountmanager</span>
-        <div class="seg" role="group" aria-label="Accountmanager">
+        <span class="label">{{ ROLLEN.am.naam }}</span>
+        <div class="seg" role="group" :aria-label="ROLLEN.am.naam">
           <button type="button" :aria-pressed="filter.am === 'alle'" @click="filter.am = 'alle'">Alle <span class="n">{{ zonder('am').length }}</span></button>
           <button v-for="a in ams" :key="a.id" type="button" :aria-pressed="filter.am === a.id" @click="filter.am = a.id">{{ a.naam }} <span class="n">{{ a.aantal }}</span></button>
         </div>
@@ -127,7 +127,7 @@ const mobiel = (l: Lead) => [
         <button type="button" class="sorteer" :aria-pressed="sortering.kolom === 'naam'" @click="sorteerOp('naam')">{{ woord.kop }}{{ pijl('naam') }}</button>
         <span>Nummer</span>
         <button type="button" class="sorteer" :aria-pressed="sortering.kolom === 'kans'" @click="sorteerOp('kans')">Kans{{ pijl('kans') }}</button>
-        <button type="button" class="sorteer" :aria-pressed="sortering.kolom === 'am'" @click="sorteerOp('am')">AM{{ pijl('am') }}</button>
+        <button type="button" class="sorteer" :aria-pressed="sortering.kolom === 'am'" @click="sorteerOp('am')">{{ ROLLEN.am.naam }}{{ pijl('am') }}</button>
         <span>Soort</span>
         <button type="button" class="sorteer" :aria-pressed="sortering.kolom === 'm2'" @click="sorteerOp('m2')">m²{{ pijl('m2') }}</button>
         <button type="button" class="sorteer" :aria-pressed="sortering.kolom === 'laatst'" @click="sorteerOp('laatst')">Laatst gewijzigd{{ pijl('laatst') }}</button>

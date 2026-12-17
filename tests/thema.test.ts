@@ -20,12 +20,12 @@ describe('kaartje in de weergave Zakelijk', () => {
   const g = maakDemoGegevens(nu, projecten)
   const kaartjes = kaartjesVan(g.projecten.filter(p => KOLOMMEN.includes(p.fase)), g.taken, g.uitzonderingen, nu)
 
-  it('noemt eerst de verantwoordelijke van de fase, dan PM en opzichter, zonder dubbelen en zonder lege', () => {
+  it('noemt eerst de verantwoordelijke van de fase, dan projectleider en opzichter, zonder dubbelen en zonder lege', () => {
     for (const k of kaartjes) {
       const info = kaartjeInfo(k, nu)
-      const verwacht = [k.rol, ...(['pm', 'opzichter'] as const).filter(r => r !== k.rol)].map(r => voornaam(k.p[r])).filter(Boolean)
+      const verwacht = [...new Set([...k.wie.map(v => v.rol), 'pm' as const, 'opzichter' as const])].map(r => voornaam(k.p[r])).filter(Boolean)
       expect(info.mensen.map(m => m.naam)).toEqual(verwacht)
-      if (k.wie) expect(info.mensen[0]!.naam).toBe(k.wie)
+      if (k.wie[0]!.wie) expect(info.mensen[0]!.naam).toBe(k.wie[0]!.wie)
     }
   })
   it('telt de taken zonder n.v.t. en geeft de volgende mijlpaal van de fase', () => {

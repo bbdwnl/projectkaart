@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Actie, Controlepunt, Licht, Project, Taak, Uitzondering } from '~/lib/types'
-import { ROLLEN } from '~/lib/fasen'
-import { meeting, pastBij, VOORUIT_DAGEN, type MeetingRij } from '~/lib/maandmeeting'
+import { ROLLEN, rollenKort } from '~/lib/fasen'
+import { meeting, VOORUIT_DAGEN } from '~/lib/maandmeeting'
+import { pastWie, personen } from '~/lib/overzicht'
 import { dagen, fmt, vandaag } from '~/lib/datum'
 
 // De maandelijkse meeting: de fase-eigenaren bekijken met de bedrijfsleider welke werken afwijken. Per fase wat
@@ -47,22 +48,17 @@ useLive(() => [{ tabel: 'projecten' }, { tabel: 'taken' }, { tabel: 'acties' }, 
 const m = computed(() => meeting(projecten.value, taken.value, catalogus.value, acties.value, punten.value, nu))
 const alleRijen = computed(() => m.value.fasen.flatMap(f => [...f.afwijkend, ...f.opSchema]))
 /** De mensen om op te filteren, met hoeveel projecten van hen afwijken; "zonder" achteraan. */
-const mensen = computed(() => {
-  const namen = new Set(alleRijen.value.map(r => r.wie ?? 'geen'))
-  if (wie.value !== 'alle') namen.add(wie.value)
-  return [...namen].sort((a, b) => Number(a === 'geen') - Number(b === 'geen') || a.localeCompare(b, 'nl'))
-    .map(id => ({ id, aantal: m.value.fasen.flatMap(f => f.afwijkend).filter(r => (r.wie ?? 'geen') === id).length }))
-})
+const mensen = computed(() => personen(alleRijen.value, wie.value)
+  .map(({ id }) => ({ id, aantal: m.value.fasen.flatMap(f => f.afwijkend).filter(r => pastWie(r, id)).length })))
 const fasen = computed(() => m.value.fasen.map(f => ({
-  ...f, afwijkend: f.afwijkend.filter(r => pastBij(r, wie.value)), opSchema: f.opSchema.filter(r => pastBij(r, wie.value)),
+  ...f, afwijkend: f.afwijkend.filter(r => pastWie(r, wie.value)), opSchema: f.opSchema.filter(r => pastWie(r, wie.value)),
 })).filter(f => f.afwijkend.length || f.opSchema.length))
 const afwijkend = computed(() => fasen.value.reduce((n, f) => n + f.afwijkend.length, 0))
 const totaal = computed(() => fasen.value.reduce((n, f) => n + f.afwijkend.length + f.opSchema.length, 0))
 const mijlpalen = computed(() => m.value.mijlpalen.filter(x => wie.value === 'alle'
-  || alleRijen.value.some(r => r.p.id === x.p.id && pastBij(r, wie.value))))
+  || alleRijen.value.some(r => r.p.id === x.p.id && pastWie(r, wie.value))))
 const MAAND = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december']
 const WOORD: Record<Licht, string> = { telaat: 'Te laat', letop: 'Let op', open: 'Open', klaar: 'Op schema', later: 'Later' }
-const wieTekst = (r: MeetingRij) => `${ROLLEN[r.rol].kort} ${r.wie ?? 'nog niet gekozen'}`
 const wanneer = (n: number) => (n === 0 ? 'vandaag' : n === 1 ? 'morgen' : `over ${dagen(n)}`)
 const afdrukken = () => window.print()
 </script>
@@ -98,14 +94,14 @@ const afdrukken = () => window.print()
       <section v-for="f in fasen" :key="f.fase" class="blok meeting-fase" :aria-labelledby="`meeting-${f.fase}`">
         <header class="kolom-kop">
           <h2 :id="`meeting-${f.fase}`">{{ f.naam }}</h2>
-          <span class="klein n">{{ f.afwijkend.length }} van {{ f.afwijkend.length + f.opSchema.length }} wijken af · {{ ROLLEN[f.rol].kort }}</span>
+          <span class="klein n">{{ f.afwijkend.length }} van {{ f.afwijkend.length + f.opSchema.length }} wijken af · {{ rollenKort(f.fase) }}</span>
         </header>
         <ol v-if="f.afwijkend.length" class="meeting-lijst">
           <li v-for="r in f.afwijkend" :key="r.p.id" class="kaart meeting-rij">
             <div class="meeting-kop">
               <StatusTab :licht="r.licht" :woord="WOORD[r.licht]" />
               <NuxtLink :to="`/projecten/${r.p.slug}`" class="meeting-naam"><span v-if="r.p.nummer" class="label n">{{ r.p.nummer }}</span>{{ r.p.naam }}</NuxtLink>
-              <span class="chip wie" :class="{ leeg: !r.wie }" :title="ROLLEN[r.rol].naam">{{ wieTekst(r) }}</span>
+              <span class="meeting-wie"><span v-for="v in r.wie" :key="v.rol" class="chip wie" :class="{ leeg: !v.wie }" :title="ROLLEN[v.rol].naam">{{ ROLLEN[v.rol].kort }} {{ v.wie ?? 'nog niet gekozen' }}</span></span>
             </div>
             <ul class="meeting-waarom">
               <li v-for="(a, i) in r.afwijkingen" :key="i" :class="a.licht"><i aria-hidden="true" />{{ a.tekst }}</li>

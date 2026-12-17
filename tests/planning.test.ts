@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { leegProject } from '~/lib/leads'
-import { bezetting, looptijd, planRegels, segmentenVan, tijdas } from '~/lib/planning'
+import { aantalProjecten, bezetting, looptijd, planRegels, segmentenVan, tijdas } from '~/lib/planning'
 import type { Project } from '~/lib/types'
 
 const nu = new Date(2026, 9, 14)
@@ -40,6 +40,21 @@ describe('planningsoverzicht', () => {
       project({ id: 'd', fase: 'lead', am: 'Peter' }),
     ])
     expect(r.map(x => [x.p.id, x.wie])).toEqual([['a', 'Jeroen'], ['b', 'Michiel'], ['c', 'Carlo']])
+  })
+
+  it('zet een project in ontwikkeling bij de projectontwikkelaar en bij de projectleider, en telt het één keer', () => {
+    const datums = { datum_afbouw: '2027-01-10', datum_oplevering: '2027-06-01' }
+    const namen = (extra: Partial<Project>) => planRegels([project({ fase: 'ontwikkeling', ...datums, ...extra })]).map(x => [x.wie, !!x.buddy])
+    expect(namen({ po: 'Michiel', pm: 'Dimitry' })).toEqual([['Michiel', false], ['Dimitry', false]])
+    expect(namen({ po: 'Michiel', pm: 'Michiel' })).toEqual([['Michiel', false]])
+    expect(namen({ po: 'Michiel', pm: null })).toEqual([['Michiel', false]])
+    expect(namen({ po: null, pm: null })).toEqual([['geen', false]])
+    // De buddy die al verantwoordelijk is, krijgt geen tweede regel.
+    expect(namen({ po: 'Michiel', pm: 'Dimitry', buddy: 'Dimitry' })).toEqual([['Michiel', false], ['Dimitry', false]])
+    const r = planRegels([project({ id: 'a', fase: 'ontwikkeling', po: 'Michiel', pm: 'Dimitry', buddy: 'Ad', ...datums })])
+    expect(r).toHaveLength(3)
+    expect(aantalProjecten(r)).toBe(1)
+    expect(bezetting(r, tijdas(r, nu).maanden).find(m => m.maand.getFullYear() === 2027 && m.maand.getMonth() === 2)!.lopend).toBe(1)
   })
 
   it('telt per maand hoeveel projecten er lopen: een project telt mee als zijn balk in die maand valt', () => {

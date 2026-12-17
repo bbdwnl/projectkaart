@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { balkTekst, dagenKort, kaartjeInfo, type Kaartje } from '~/lib/overzicht'
-import { ROLLEN } from '~/lib/fasen'
+import { rollenKort } from '~/lib/fasen'
 import { fmt } from '~/lib/datum'
 import { standTekst } from '~/lib/presentatie'
 
@@ -33,7 +33,7 @@ const kop = computed(() => [props.k.p.nummer, info.value?.waar].filter(Boolean).
         </span>
         <span class="pr-mensen">
           <template v-if="info.mensen.length"><template v-for="m in info.mensen" :key="m.rol"><small>{{ m.rol }}</small> {{ m.naam }}&ensp;</template></template>
-          <i v-else>{{ ROLLEN[k.rol].kort }} nog niet gekozen</i>
+          <i v-else>{{ rollenKort(k.p.fase) }} nog niet gekozen</i>
         </span>
       </p>
       <p class="pr-regel">
