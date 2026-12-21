@@ -1,0 +1,48 @@
+<!-- Het laadscherm (beslissing 69): staat meteen in de pagina, nog voordat de app er is, tot het eerste scherm klaar is.
+     Tot dan laadt de browser de code en controleert de app de inlog bij Supabase; zonder dit was de pagina zolang wit.
+     Alleen HTML en CSS, zonder script (CSP) en zonder het lettertype van de app, dat er dan nog niet is. Het verschijnt
+     pas na een vijfde seconde, zodat het bij een snelle start niet even knippert. De letters van het logo springen om
+     de beurt; wie minder beweging wil, ziet ze rustig oplichten. Duurt het lang, dan staat er wat je kunt doen. -->
+<div class="pk-laden" role="status" aria-label="De projectkaart wordt geladen">
+  <svg class="pk-logo" viewBox="0 0 300 66" aria-hidden="true">
+    <path class="pk-l1" fill="#6ba4b8" d="M0 0H52.5A13.5 13.5 0 0 1 52.5 27H0ZM0 39H52.5A13.5 13.5 0 0 1 52.5 66H0Z" />
+    <path class="pk-l2" fill="#6fa287" d="M78 0H130.5A13.5 13.5 0 0 1 130.5 27H78ZM78 39H130.5A13.5 13.5 0 0 1 130.5 66H78Z" />
+    <path class="pk-l3" fill="#d6a461" d="M156 0H189A33 33 0 0 1 189 66H156Z" />
+    <path class="pk-l4" fill="#c26e60" d="M234 0H261V52.5A13.5 13.5 0 0 1 234 52.5ZM273 0H300V52.5A13.5 13.5 0 0 1 273 52.5Z" />
+  </svg>
+  <span class="pk-schaduw" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  <p class="pk-traag">Dit duurt langer dan normaal. Blijft het zo, ververs dan de pagina.</p>
+</div>
+<style>
+  .pk-laden{position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:0;background:#fff;
+    font:500 15px/22px system-ui,-apple-system,"Segoe UI",sans-serif;color:#6b6b6b;opacity:0;animation:pk-in .4s ease-out .2s forwards}
+  .pk-logo{width:160px;height:auto;overflow:visible}
+  .pk-logo path{transform-box:fill-box;transform-origin:50% 100%;animation:pk-spring 1.5s cubic-bezier(.45,0,.3,1) infinite}
+  .pk-schaduw{display:grid;grid-template-columns:repeat(4,1fr);width:160px;margin-top:9px;gap:6px}
+  .pk-schaduw i{display:block;height:5px;border-radius:50%;background:#111;opacity:.1;animation:pk-schaduw 1.5s cubic-bezier(.45,0,.3,1) infinite}
+  .pk-l2,.pk-schaduw i:nth-child(2){animation-delay:.12s!important}
+  .pk-l3,.pk-schaduw i:nth-child(3){animation-delay:.24s!important}
+  .pk-l4,.pk-schaduw i:nth-child(4){animation-delay:.36s!important}
+  .pk-traag{position:absolute;left:24px;right:24px;top:calc(50% + 76px);margin:0;text-align:center;opacity:0;animation:pk-in .6s ease-out 10s forwards}
+  @keyframes pk-in{to{opacity:1}}
+  /* Even door de knieën, omhoog, en neerkomen met een kleine deuk. */
+  @keyframes pk-spring{
+    0%,62%,100%{transform:translateY(0) scale(1,1)}
+    10%{transform:translateY(0) scale(1.08,.88)}
+    30%{transform:translateY(-34px) scale(.95,1.06)}
+    48%{transform:translateY(0) scale(1.08,.9)}
+  }
+  @keyframes pk-schaduw{
+    0%,62%,100%{transform:scale(1);opacity:.1}
+    30%{transform:scale(.55);opacity:.04}
+  }
+  @keyframes pk-licht{0%,100%{opacity:1}50%{opacity:.35}}
+  /* main.css zet dan alle animaties uit (en is er al). Oplichten is geen beweging: dat mag hier, anders blijft het
+     scherm onzichtbaar en de zin over traag weg. */
+  @media (prefers-reduced-motion:reduce){
+    .pk-laden{animation:pk-in .4s ease-out .2s forwards!important}
+    .pk-traag{animation:pk-in .6s ease-out 10s forwards!important}
+    .pk-laden .pk-logo path{animation:pk-licht 1.8s ease-in-out infinite!important}
+    .pk-schaduw{display:none}
+  }
+</style>
