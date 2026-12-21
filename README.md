@@ -187,6 +187,10 @@ die een collega al heeft; daarna verbetert alleen het MT hem, en niet de eigen n
     (`supabase db push`), dan de app deployen. Vanaf de migratie schrijft de database elke wijziging op Planning op;
     na de deploy staat dat op `/planning` onder Geschiedenis, tot twee maanden terug.
 
+16. **Notitie bij een actiepunt (beslissing 68).** Eerst de migratie `20261221120000_actie_notitie.sql`
+    (`supabase db push`), dan de app deployen. De app die dan nog live staat, werkt door; zonder de migratie lukt het
+    opslaan van een notitie niet.
+
 ## Opbouw
 
 | Map | Wat |

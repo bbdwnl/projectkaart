@@ -190,6 +190,9 @@
   & .tabel .r{font-family:var(--mono);font-size:12.5px}
   & .actielijst .rij-hoofd,& .maillijst .rij-hoofd,& .disciplinelijst .rij-hoofd{min-height:38px;padding-top:4px;padding-bottom:4px}
   & .actielijst .rij.te-laat{box-shadow:inset 3px 0 0 var(--baksteen)}
+  & .actielijst .actie-notitie{padding:0 10px 8px 54px}
+  & .actie-notitie p{font-size:13.5px;line-height:19px}
+  @media (max-width:1100px){& .actielijst .actie-notitie{padding-left:48px}}
   & .suggesties{padding:4px}
   & .suggesties button{padding:6px 8px;font-size:13px;border-radius:3px}
 

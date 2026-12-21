@@ -179,7 +179,7 @@ function geheugenBron(g: DemoGegevens, wie: string): Bron {
     },
     bewaarProject: async (id, w) => Object.assign(g.projecten.find(p => p.id === id)!, w),
     nieuweActie: async (pid, w = {}) => {
-      const a: Actie = { id: `a-${g.acties.length}`, project_id: pid, tekst: '', actiehouder: null, deadline: null, gereed: false, gereed_door: null, gereed_op: null, aangemaakt_door: wie, aangemaakt_op: nu(), ...w }
+      const a: Actie = { id: `a-${g.acties.length}`, project_id: pid, tekst: '', notitie: null, actiehouder: null, deadline: null, gereed: false, gereed_door: null, gereed_op: null, aangemaakt_door: wie, aangemaakt_op: nu(), ...w }
       g.acties.push(a)
       return a
     },
@@ -286,6 +286,12 @@ describe('copilot-gereedschap', () => {
     const klaar = await roep('actie_bijwerken', { project: 'P20038', nummer: voor + 1, gereed: true })
     expect(klaar.data.actie.gereed).toMatch(/^Michiel op /)
     expect((await roep('actie_bijwerken', { project: 'P20038', nummer: 999, gereed: true })).fout).toBe(true)
+
+    // De notitie bij een actie (beslissing 68) leest Copilot mee; zonder notitie staat er niets.
+    expect(nieuw.data.actie).not.toHaveProperty('notitie')
+    g.acties.at(-1)!.notitie = 'Twee aanbieders gebeld.'
+    const lijst = (await roep('acties_bekijken', { project: 'P20038', ook_gereed: true })).data.acties
+    expect(lijst.find((x: { nummer: number }) => x.nummer === voor + 1)).toMatchObject({ notitie: 'Twee aanbieders gebeld.' })
   })
 })
 

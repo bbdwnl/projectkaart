@@ -4,7 +4,7 @@ import type { Actie } from '~/lib/types'
 
 const nu = new Date(2026, 11, 1)
 const actie = (id: string, extra: Partial<Actie> = {}): Actie => ({
-  id, project_id: 'p1', tekst: `Actie ${id}`, actiehouder: 'Carlo', deadline: null, gereed: false, gereed_door: null, gereed_op: null,
+  id, project_id: 'p1', tekst: `Actie ${id}`, notitie: null, actiehouder: 'Carlo', deadline: null, gereed: false, gereed_door: null, gereed_op: null,
   aangemaakt_door: 'Michiel', aangemaakt_op: '2026-11-01T09:00:00Z', ...extra,
 })
 const projecten = [{ id: 'p1', naam: 'Rijswijk', slug: 'rijswijk' }, { id: 'p2', naam: 'Apeldoorn', slug: 'apeldoorn' }]

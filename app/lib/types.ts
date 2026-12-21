@@ -292,6 +292,8 @@ export interface Actie {
   id: string
   project_id: string
   tekst: string
+  /** Niet verplicht (beslissing 68). */
+  notitie: string | null
   actiehouder: string | null
   deadline: IsoDatum | null
   gereed: boolean
@@ -300,7 +302,7 @@ export interface Actie {
   aangemaakt_door: string | null
   aangemaakt_op: string
 }
-export type ActieWijziging = Partial<Pick<Actie, 'tekst' | 'actiehouder' | 'deadline' | 'gereed'>>
+export type ActieWijziging = Partial<Pick<Actie, 'tekst' | 'notitie' | 'actiehouder' | 'deadline' | 'gereed'>>
 
 /** Het e-mailadres van een actiehouder, één keer ingevuld. */
 export interface Adres {

@@ -189,6 +189,7 @@ const actieUit = (a: Actie, nummer: number, p?: Project) => zonderLeeg({
   project: p ? kort(p) : null,
   nummer,
   tekst: a.tekst,
+  notitie: a.notitie,
   actiehouder: a.actiehouder,
   deadline: a.deadline,
   gereed: a.gereed ? `${a.gereed_door ?? '?'} op ${a.gereed_op?.slice(0, 10) ?? '?'}` : false,
@@ -370,7 +371,7 @@ export function maakGereedschap(ctx: Context): Gereedschap[] {
     {
       name: 'acties_bekijken',
       title: 'Acties uit het overleg',
-      description: 'De actielijst van het overleg: van één project of van alle projecten, met nummer, actiehouder, deadline en of hij gereed is.',
+      description: 'De actielijst van het overleg: van één project of van alle projecten, met nummer, actiehouder, deadline, de notitie en of hij gereed is.',
       inputSchema: {
         type: 'object',
         properties: {

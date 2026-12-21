@@ -385,7 +385,7 @@ export function maakDemoGegevens(nu: Date, basis: ProjectBasis[]): DemoGegevens 
       const gemaakt = 30 - i * 6 - Math.round(r * 4)
       const gereed = r < 0.3
       acties.push({
-        id: `a-${p.slug}-${i}`, project_id: p.id, tekst: ACTIES[Math.floor(r * ACTIES.length)]!,
+        id: `a-${p.slug}-${i}`, project_id: p.id, tekst: ACTIES[Math.floor(r * ACTIES.length)]!, notitie: null,
         actiehouder: [p.pm, p.opzichter, 'Architect', 'Aannemer'][Math.floor(kans(`${p.slug}ah${i}`) * 4)] ?? p.pm,
         deadline: naarIso(plusDagen(nu, -gemaakt + 7 + Math.round(r * 30))),
         gereed, gereed_door: gereed ? p.pm : null, gereed_op: gereed ? plusDagen(nu, -1).toISOString() : null,

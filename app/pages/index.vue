@@ -55,6 +55,18 @@ async function zetGereed(x: Actiepunt, gereed: boolean) {
     toon(foutTekst(e), 'fout')
   }
 }
+/** De notitie bij een actie (beslissing 68), null: weg. Lukt het niet, dan blijft het veld open met wat je typte. */
+async function bewaarNotitie(x: Actiepunt, notitie: string | null): Promise<boolean> {
+  try {
+    const a = await bron.bewaarActie(x.a.id, { notitie })
+    alleActies.value = alleActies.value.map(y => (y.id === a.id ? a : y))
+    toon(`${x.p.naam}, actie ${x.nr}: notitie ${notitie ? 'opgeslagen' : 'weggehaald'}`)
+    return true
+  } catch (e) {
+    toon(foutTekst(e), 'fout')
+    return false
+  }
+}
 /** De slagingskans vanuit de Overall Planning, meteen op het scherm; bij een fout terug. */
 async function zetKans(p: Project, slagingskans: number | null) {
   const vorige = p.slagingskans
@@ -211,7 +223,7 @@ async function maakProject() {
     <PlanningOverzicht v-else-if="weergave === 'planning'" :projecten="projecten" fasefilter />
     <PlanningOverall v-else-if="weergave === 'overall'" :projecten="projecten" :nu="nu" @kans="zetKans" />
     <PlanningSignalen v-else-if="weergave === 'aandachtspunten'" :lijst="punten" />
-    <PlanningActiepunten v-else-if="weergave === 'actiepunten'" :lijst="actieLijst" :nu="nu" @gereed="zetGereed" />
+    <PlanningActiepunten v-else-if="weergave === 'actiepunten'" :lijst="actieLijst" :nu="nu" :bewaar-notitie="bewaarNotitie" @gereed="zetGereed" />
     <template v-else>
       <div class="filters projectfilters">
         <input v-model="zoek" class="veld zoekveld" type="search" placeholder="Zoek naam, nummer, plaats of persoon" aria-label="Zoek een project">

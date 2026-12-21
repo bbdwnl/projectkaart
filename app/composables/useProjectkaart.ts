@@ -243,16 +243,18 @@ function maakKaart(slug: string) {
     }
   }
   /** Meteen op het scherm; bij een fout terug. */
-  async function wijzigActie(a: Actie, w: ActieWijziging) {
+  async function wijzigActie(a: Actie, w: ActieWijziging): Promise<boolean> {
     const vorige = kopie(acties.value)
     acties.value = acties.value.map(x => (x.id === a.id ? { ...x, ...w } : x))
     try {
       const nieuw = await bron.bewaarActie(a.id, w)
       acties.value = acties.value.map(x => (x.id === a.id ? nieuw : x))
-      toon(w.gereed === true ? 'Actie gereed' : w.gereed === false ? 'Actie weer open' : 'Opgeslagen')
+      toon(w.gereed === true ? 'Actie gereed' : w.gereed === false ? 'Actie weer open' : w.notitie === null ? 'Notitie weggehaald' : 'Opgeslagen')
+      return true
     } catch (e) {
       acties.value = vorige
       toon(foutTekst(e), 'fout')
+      return false
     }
   }
   async function verwijderActie(a: Actie) {

@@ -620,7 +620,17 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .actiepunten-lijst li.gereed .actiepunt-wat{color:var(--stil);text-decoration:line-through;text-decoration-thickness:1px}
 .actiepunt small{font-size:13px;line-height:19px;color:var(--stil)}
 .actiepunt small a{font-weight:700;color:var(--zwart);text-underline-offset:3px}
+/* de notitie bij een actie (beslissing 68), op Projecten en op de kaart */
+.actie-notitie{display:grid;gap:4px;justify-items:start;min-width:0;color:var(--zwart)}
+.actie-notitie p{margin:4px 0 0;padding-left:10px;border-left:3px solid var(--grijs);max-width:60em;font-size:14px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}
+.actie-notitie-knop{border:0;background:none;padding:2px 0;font-size:13px;line-height:19px;font-weight:700;color:var(--stil);cursor:pointer}
+.actie-notitie-knop:hover{color:var(--zwart);text-decoration:underline;text-underline-offset:3px}
+.actie-notitie-veld{display:grid;gap:8px;width:100%;max-width:60em;margin-top:4px}
+.actie-notitie-veld .veld{field-sizing:content;max-height:320px}
+.actie-notitie-knoppen{display:flex;align-items:center;gap:14px}
+.actie-notitie-knoppen .link{font-size:14px}
 @media (max-width:760px){
+  .actie-notitie-knop{padding:8px 0}
   .actiepunten-lijst li{grid-template-columns:minmax(0,1fr) 32px;gap:6px 12px}
   .actiepunten-lijst li>.tab{grid-column:1;justify-self:start}
   .actiepunten-lijst .actiepunt{grid-column:1}
@@ -654,13 +664,15 @@ footer{padding:70px 0 60px;color:var(--stil);font-size:13px}
 .actielijst .deadline{display:grid;gap:2px}
 .actielijst .deadline small{font-size:11.5px;font-weight:700}
 .actielijst .deadline small.telaat{color:var(--baksteen-diep)}
-.actielijst .rij.gereed .veld{color:var(--stil);text-decoration:line-through;text-decoration-thickness:1px}
+.actielijst .actie-notitie{padding:0 14px 10px 58px}
+.actielijst .rij.gereed .rij-hoofd .veld{color:var(--stil);text-decoration:line-through;text-decoration-thickness:1px}
 .actielijst .rij.te-laat{box-shadow:inset 4px 0 0 var(--baksteen)}
 .actie-weg{border:0;background:none;color:var(--stil);font-size:14px;cursor:pointer;width:28px;height:28px;border-radius:50%}
 .actie-weg:hover{background:var(--grijs);color:var(--zwart)}
 .actie-toevoegen{margin-top:14px}
 .te-laat{color:var(--baksteen-diep)}
 @media (max-width:1100px){
+  .actielijst .actie-notitie{padding-left:52px}
   .actielijst .rij-hoofd{grid-template-columns:28px minmax(0,1fr) 32px;grid-template-areas:"nr tekst weg" ". houder houder" ". deadline deadline" ". gereed gereed";gap:6px 10px}
   .actielijst .rij-hoofd>.nr{grid-area:nr}.actielijst .rij-hoofd>input.veld{grid-area:tekst}.actielijst .rij-hoofd>select{grid-area:houder}
   .actielijst .rij-hoofd>.klein{display:none}.actielijst .rij-hoofd>.deadline{grid-area:deadline}.actielijst .rij-hoofd>.akkoord{grid-area:gereed}.actielijst .rij-hoofd>.actie-weg{grid-area:weg}

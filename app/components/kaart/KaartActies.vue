@@ -4,8 +4,8 @@ import { EIGENAREN } from '~/lib/fasen'
 import { fmt, naarDatum } from '~/lib/datum'
 
 // De actielijst van het overleg (zoals in het prototype): genummerd in volgorde van aanmaken, met actiehouder,
-// deadline en gereed. Wie een actie maakte en gereed meldde, vult de database in. Onder Projecten mail je iedereen
-// zijn open acties.
+// deadline en gereed, en eronder een notitie als dat nodig is (beslissing 68). Wie een actie maakte en gereed meldde,
+// vult de database in. Onder Projecten mail je iedereen zijn open acties.
 const { project, acties, openActies, nieuweActie, wijzigActie, verwijderActie, nu } = useKaart()
 const toonGereed = ref(false)
 const { bevestig } = useBevestig()
@@ -72,6 +72,7 @@ const gemaakt = (a: Actie) => fmt(new Date(a.aangemaakt_op))
             </label>
             <button type="button" class="actie-weg" :aria-label="`Actie ${nummers.get(a.id)} weghalen`" title="Weghalen" @click="weg(a)">✕</button>
           </div>
+          <ActieNotitie v-if="a.tekst" :notitie="a.notitie" :bij="`actie ${nummers.get(a.id)}`" :bewaar="n => wijzigActie(a, { notitie: n })" />
         </div>
       </div>
       <p v-else class="leeg-staat">{{ acties.length ? 'Alle acties zijn gereed.' : 'Nog geen acties. Voeg hieronder de acties uit het overleg toe.' }}</p>

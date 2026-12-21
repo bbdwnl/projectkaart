@@ -3,8 +3,9 @@ import { houdersVan, pastActie, type ActieFilter, type ActieStand, type Actiepun
 import { dagen, dagenTussen, fmt, fmtMoment, naarDatum } from '~/lib/datum'
 
 // Actiepunten (beslissing 52): de acties uit het overleg van alle projecten, op Projecten naast de Aandachtspunten.
-// Open eerst, het dringendste bovenaan. Gereed vink je hier af of terug; de rest wijzig je op de kaart onder Acties.
-const props = defineProps<{ lijst: Actiepunt[], nu: Date }>()
+// Open eerst, het dringendste bovenaan. Gereed vink je hier af of terug en een notitie zet je eronder (beslissing 68); de
+// rest wijzig je op de kaart onder Acties.
+const props = defineProps<{ lijst: Actiepunt[], nu: Date, bewaarNotitie: (x: Actiepunt, notitie: string | null) => Promise<boolean> }>()
 const emit = defineEmits<{ gereed: [x: Actiepunt, gereed: boolean] }>()
 const filter = ref<ActieFilter>('open')
 const houder = ref('alle')
@@ -34,7 +35,7 @@ function wanneer(x: Actiepunt): string {
     <p class="klein">
       De acties uit het overleg van alle projecten, het dringendste bovenaan.
       {{ aantal('open') }} open<template v-if="teLaat">, <b class="te-laat">{{ teLaat }} te laat</b></template>{{ selectie }}.
-      Gereed vink je hier af; wat, wie en wanneer wijzig je op de kaart onder Acties.
+      Gereed vink je hier af en een notitie zet je eronder; wat, wie en wanneer wijzig je op de kaart onder Acties.
     </p>
     <div class="filters">
       <div class="seg" role="group" aria-label="Welke acties">
@@ -51,13 +52,14 @@ function wanneer(x: Actiepunt): string {
     <TransitionGroup v-if="zichtbaar.length" tag="ul" name="rij" class="actiepunten-lijst">
       <li v-for="x in zichtbaar" :key="x.a.id" :class="x.stand">
         <StatusTab :licht="STAND[x.stand].licht" :woord="STAND[x.stand].woord" />
-        <span class="actiepunt">
+        <div class="actiepunt">
           <span class="actiepunt-wat">{{ x.a.tekst }}</span>
           <small>
             <NuxtLink :to="`/projecten/${x.p.slug}#acties`">{{ x.p.naam }} · actie {{ x.nr }}</NuxtLink>
             · {{ x.a.actiehouder ?? 'geen actiehouder' }} · <span class="actiepunt-wanneer" :class="{ 'te-laat': x.stand === 'telaat' }">{{ wanneer(x) }}</span>
           </small>
-        </span>
+          <ActieNotitie :notitie="x.a.notitie" :bij="`${x.p.naam}, actie ${x.nr}`" :bewaar="n => bewaarNotitie(x, n)" />
+        </div>
         <label class="akkoord" :title="x.a.gereed ? 'Weer open' : 'Gereed'">
           <input type="checkbox" :checked="x.a.gereed" :aria-label="`${x.p.naam}, actie ${x.nr} gereed`" @change="e => emit('gereed', x, (e.target as HTMLInputElement).checked)">
         </label>

@@ -175,6 +175,18 @@ describe('aftekenen en logboek', () => {
     expect(await als(VREEMD, `select id from public.acties`)).toHaveLength(0)
   })
 
+  it('bewaart een notitie bij een actie, van iedere medewerker, en nooit een lege (beslissing 68)', async () => {
+    const [a] = await als<{ id: string, notitie: string | null }>(MICHIEL,
+      `insert into public.acties (project_id, tekst) values ($1, 'Sluitplan afstemmen') returning id, notitie`, [projectId])
+    expect(a!.notitie).toBeNull()
+    const zet = (claims: object, notitie: string | null) => als<{ notitie: string | null }>(claims, `update public.acties set notitie = $2 where id = $1 returning notitie`, [a!.id, notitie])
+    expect(await zet(BENNO, 'Gebeld met de leverancier.\nMaandag hoort hij het.')).toEqual([{ notitie: 'Gebeld met de leverancier.\nMaandag hoort hij het.' }])
+    expect(await zet(VREEMD, 'Van buiten')).toHaveLength(0)
+    await expect(zet(MICHIEL, ' \n ')).rejects.toThrow()
+    await expect(zet(MICHIEL, 'x'.repeat(2001))).rejects.toThrow()
+    expect(await zet(MICHIEL, null)).toEqual([{ notitie: null }])
+  })
+
   it('houdt per discipline een leverancier van het project bij, en laat de discipline leeg als hij van het project gaat', async () => {
     const [l] = await als<{ id: string }>(MICHIEL, `insert into public.leveranciers (naam) values ('Liften Zuid') returning id`)
     // Niet op het project: mag niet.
